@@ -174,6 +174,17 @@ describe("lint", () => {
     ]);
   });
 
+  test("checks positions written with ^MU at the --dpi resolution", async () => {
+    const zpl = "^XA^PW406^LL203^MUM^FO60,20^A0N,4,4^FDGone^FS^MUD^XZ";
+    const fake = fakeIo({ "label.zpl": zpl });
+    expect(await run(["lint", "label.zpl"], fake.io)).toBe(0);
+    expect(fake.out[0]).toContain("starts at (480, 160)");
+    // At 152 dpi (6 dots per mm) it's 360 dots, inside the 406-dot label
+    const other = fakeIo({ "label.zpl": zpl });
+    await run(["lint", "label.zpl", "--dpi", "152"], other.io);
+    expect(other.out).toEqual(["label.zpl: no problems"]);
+  });
+
   test("fails on errors, and on warnings with --strict", async () => {
     const fake = fakeIo({
       "open.zpl": "^XA^FO20,20^FDHi^XZ",

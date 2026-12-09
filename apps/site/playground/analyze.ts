@@ -40,6 +40,7 @@ const analyze = (zpl: string, settings: Settings): Problem[] => {
     ...lint(commands, {
       width: dots(settings.widthMm),
       length: dots(settings.heightMm),
+      dpmm: settings.dpmm,
     }).map((diagnostic) => {
       const span = diagnostic.span ?? commands[diagnostic.index]?.span;
       return {

@@ -38,6 +38,11 @@ type LintMedia = {
   width?: number;
   /** Media length in dots */
   length?: number;
+  /**
+   * Dots per millimeter, to convert positions written in millimeters or
+   * inches with ^MU. Without it, those positions can't be checked.
+   */
+  dpmm?: number;
 };
 
 /**
@@ -160,7 +165,7 @@ const dots = (count: number): string => `${count} dot${count === 1 ? "" : "s"}`;
  * silently changes and labels that never print.
  *
  * @param commands Commands of one or more labels, e.g. from parse() or Label.commands
- * @param media Size of the printer's media in dots, used for labels without ^PW or ^LL
+ * @param media Size of the printer's media in dots, used for labels without ^PW or ^LL, and its resolution, to check positions written with ^MU in millimeters or inches
  */
 const lint = (
   commands: readonly Command[],
@@ -171,10 +176,25 @@ const lint = (
   let formatStart: number | undefined;
   let hasStarted = false;
   let reportedOutside = false;
-  let size = { ...media };
+  let size: LintMedia = { width: media.width, length: media.length };
+  // The label home in dots; NaN once it's written in units that can't be converted
   let home = { x: 0, y: 0 };
   // ^MU: ranges are in dots, so they don't apply to millimeters or inches
   let unit: "D" | "I" | "M" = "D";
+  /** The dots in one ^MU unit, if known: millimeters and inches need the resolution */
+  const perUnit = (): number | undefined =>
+    unit === "D"
+      ? 1
+      : media.dpmm === undefined
+      ? undefined
+      : unit === "M"
+      ? media.dpmm
+      : 25 * media.dpmm;
+  /** A length written in ^MU units, in dots, as the renderer rounds it */
+  const toDots = (value: number): number => {
+    const factor = perUnit();
+    return factor === undefined ? NaN : Math.round(value * factor);
+  };
   let field: { index: number; barcode?: number; hasData: boolean } | undefined;
 
   const report = (
@@ -328,13 +348,16 @@ const lint = (
 
     switch (command.type) {
       case "PrintWidth":
-        size.width = command.width;
+        // In ^MU units, like positions; unknown when they can't be converted
+        size.width = Number.isNaN(toDots(command.width))
+          ? undefined
+          : toDots(command.width);
         break;
       case "LabelLength":
         size.length = command.length;
         break;
       case "LabelHome":
-        home = { x: command.x, y: command.y };
+        home = { x: toDots(command.x), y: toDots(command.y) };
         break;
       case "MeasurementUnits":
         unit = command.unit ?? unit;
@@ -368,10 +391,11 @@ const lint = (
         }
         field = { index, hasData: false };
 
-        const x = home.x + (command.x ?? 0);
-        const y = home.y + (command.y ?? 0);
+        const x = home.x + toDots(command.x ?? 0);
+        const y = home.y + toDots(command.y ?? 0);
         const { width, length } = size;
 
+        // NaN, from units that can't be converted, is never past an edge
         if (
           (width !== undefined && x >= width) ||
           (length !== undefined && y >= length)

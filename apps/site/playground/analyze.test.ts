@@ -35,6 +35,14 @@ describe("analyze", () => {
     });
   });
 
+  test("checks positions written with ^MU in the settings' resolution", () => {
+    const zpl = "^XA^PW406^LL203^MUM^FO60,20^A0N,4,4^FDGone^FS^MUD^XZ";
+    const rules = (dpmm: number) =>
+      analyze(zpl, { dpmm }).map((problem) => problem.rule);
+    expect(rules(8)).toContain("field-outside-label");
+    expect(rules(6)).not.toContain("field-outside-label");
+  });
+
   test("checks fields against the label size from the settings", () => {
     const zpl = "^XA^FO10,500^FDlow^FS^XZ";
 

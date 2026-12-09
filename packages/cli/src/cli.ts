@@ -268,9 +268,9 @@ const position = (text: string, offset: number) => {
  * What the parser couldn't read, like a parameter that isn't a number, and
  * what lint() found, in the order they come in the ZPL
  */
-const problemsIn = (zpl: string) => {
+const problemsIn = (zpl: string, dpmm: number) => {
   const { commands, diagnostics } = parse(zpl);
-  return [...diagnostics, ...lint(commands)].sort(
+  return [...diagnostics, ...lint(commands, { dpmm })].sort(
     (a, b) => (a.span?.start ?? 0) - (b.span?.start ?? 0)
   );
 };
@@ -279,17 +279,18 @@ const lintFiles = async (io: Io, args: string[]) => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { strict: { type: "boolean" } },
+    options: { strict: { type: "boolean" }, dpi: { type: "string" } },
   });
   if (!positionals.length) {
     throw new UsageError(
       "zplkit lint takes one or more files, or - for standard input"
     );
   }
+  const { dpmm } = resolution(values.dpi);
   let failed = false;
   for (const file of positionals) {
     const zpl = await read(io, file);
-    const diagnostics = problemsIn(zpl);
+    const diagnostics = problemsIn(zpl, dpmm);
     if (!diagnostics.length) {
       io.stdout(`${file}: no problems`);
       continue;

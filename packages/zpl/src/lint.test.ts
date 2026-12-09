@@ -185,6 +185,53 @@ suite("lint", () => {
     });
   });
 
+  describe("field-outside-label with ^MU", () => {
+    /** The field-outside-label messages lint finds in ZPL, at a resolution */
+    const messages = (zpl: string, dpmm?: number) =>
+      lint(parse(zpl).commands, dpmm === undefined ? {} : { dpmm })
+        .filter((d) => d.rule === "field-outside-label")
+        .map((d) => d.message);
+    const gone = (unit: "M" | "I", at: string) =>
+      `^XA^PW406^LL203^MU${unit}^FO${at}^A0N,4,4^FDGone^FS^MUD^XZ`;
+
+    test("converts positions in millimeters to dots", () => {
+      // 60 mm is 480 dots at 8 dots per mm, past the 406-dot label
+      expect(messages(gone("M", "60,20"), 8)).toStrictEqual([
+        "This field starts at (480, 160), outside the 406 × 203 dot label, so it may not print.",
+      ]);
+      expect(messages(gone("M", "40,20"), 8)).toStrictEqual([]);
+    });
+
+    test("converts positions in inches to dots", () => {
+      expect(messages(gone("I", "3,1"), 8).length).toBe(1);
+      expect(messages(gone("I", "1,0.5"), 8)).toStrictEqual([]);
+    });
+
+    test("the label home is converted too", () => {
+      const zpl = (home: number) =>
+        `^XA^PW406^LL203^MUM^LH${home},0^FO20,5^A0N,4,4^FDa^FS^XZ`;
+      expect(messages(zpl(40), 8).length).toBe(1);
+      expect(messages(zpl(10), 8)).toStrictEqual([]);
+    });
+
+    test("^PW in millimeters is converted", () => {
+      const zpl = "^XA^MUM^PW50^FO45,5^A0N,4,4^FDa^FS^XZ";
+      // The label is 50 mm wide, 400 dots; the field starts at 45 mm, 360
+      expect(messages(zpl, 8)).toStrictEqual([]);
+      expect(messages(zpl.replace("FO45", "FO55"), 8).length).toBe(1);
+    });
+
+    test("says nothing about positions it can't convert without a resolution", () => {
+      expect(messages(gone("M", "60,20"))).toStrictEqual([]);
+    });
+
+    test("positions in dots don't need a resolution", () => {
+      expect(
+        messages("^XA^PW406^LL203^FO420,100^A0N,30^FDGone^FS^XZ")
+      ).toHaveLength(1);
+    });
+  });
+
   describe("graphics", () => {
     test("a box narrower than its line", () => {
       const diagnostics = lintLabel(

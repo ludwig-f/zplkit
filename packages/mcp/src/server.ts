@@ -241,7 +241,7 @@ const createServer = (options: ServerOptions = {}): McpServer => {
           } drawn yet, so a printer may print more than this shows.`
         );
       }
-      const diagnostics = [...unread, ...lint(commands)];
+      const diagnostics = [...unread, ...lint(commands, { dpmm })];
       if (diagnostics.length) {
         const errors = diagnostics.filter((d) => d.severity === "error").length;
         const warnings = diagnostics.length - errors;
@@ -271,15 +271,16 @@ const createServer = (options: ServerOptions = {}): McpServer => {
       title: "Lint ZPL",
       description:
         "Find problems in ZPL that a printer won't report, like fields that aren't closed, values out of range or settings left on the printer. Each problem has its line and column.",
-      inputSchema: { zpl: zplInput },
+      inputSchema: { zpl: zplInput, dpi: dpiInput },
       annotations: { readOnlyHint: true },
     },
-    safely(({ zpl }) => {
+    safely(({ zpl, dpi = 203 }) => {
       const { commands, diagnostics: unread } = parse(zpl);
       // What the parser couldn't read, and what lint() found, in order
-      const diagnostics = [...unread, ...lint(commands)].sort(
-        (a, b) => (a.span?.start ?? 0) - (b.span?.start ?? 0)
-      );
+      const diagnostics = [
+        ...unread,
+        ...lint(commands, { dpmm: dpmmByDpi[dpi] }),
+      ].sort((a, b) => (a.span?.start ?? 0) - (b.span?.start ?? 0));
       if (!diagnostics.length) return text("No problems found.");
       return text(
         diagnostics
