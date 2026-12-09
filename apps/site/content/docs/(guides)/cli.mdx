@@ -31,7 +31,6 @@ npx zplkit lint labels/*.zpl
 
 Every command reads a file, or standard input when the file is `-`.
 
-
 ## render
 
 Renders each label to a PNG, with zplkit's own renderer. The size comes from `^PW` and `^LL`, or `--width` and `--height`; the resolution from `--dpi` (203 if not given).
@@ -55,7 +54,7 @@ zplkit preview label.zpl --dpi 300
 
 ## lint
 
-Lists problems the printer won't report, with their line and column. It exits with 1 when there's an error, or any problem with `--strict`, so it can check labels in CI.
+Lists problems the printer won't report, with their line and column. It exits with 1 when there's an error, or any problem with `--strict`, so it can check labels in CI. Positions written in millimeters or inches with `^MU` are checked at the resolution from `--dpi` (203 if not given).
 
 ```bash
 zplkit lint labels/*.zpl
@@ -94,7 +93,8 @@ zplkit status --printer printer.local:6101
 ```
 
 <Callout type="warn" title="Experimental">
-Printing uses [`@zplkit/print`](/docs/printing), which is built from Zebra's documentation and not yet tested against real printers.
+  Printing uses [`@zplkit/print`](/docs/printing), which is built from Zebra's
+  documentation and not yet tested against real printers.
 </Callout>
 
 Run `zplkit --help` for every option.

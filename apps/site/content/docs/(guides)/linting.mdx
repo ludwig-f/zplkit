@@ -22,7 +22,9 @@ Labels built with `Label` or JSX can be checked with `label.lint()`. Each proble
 **Errors** stop the label from printing as intended. **Warnings** mean the printer will change something.
 
 <Callout type="warn" title="The printer won't tell you">
-  None of these problems show up as an error on the printer. A skipped field leaves blank space, and a label without `^XZ` leaves the printer waiting. Treat warnings as failed prints.
+  None of these problems show up as an error on the printer. A skipped field
+  leaves blank space, and a label without `^XZ` leaves the printer waiting.
+  Treat warnings as failed prints.
 </Callout>
 
 ## Media size
@@ -57,7 +59,7 @@ lint(commands, { width: 812, length: 406 });
 
 ### field-outside-label
 
-**Warning.** A field starts outside the label, so it may not print. A right-justified field can still reach into the label.
+**Warning.** A field starts outside the label, so it may not print. A right-justified field can still reach into the label. Positions written in millimeters or inches with `^MU` are converted to dots first, which needs the printer's resolution: pass `dpmm` (dots per millimeter) in the second argument to `lint()`, or `--dpi` to the CLI. Without it, those positions aren't checked.
 
 ### box-smaller-than-line
 
