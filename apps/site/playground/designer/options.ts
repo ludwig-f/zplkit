@@ -606,4 +606,4 @@ const panelOf = (
 };
 
 export type { Notice, Option, OptionId, Panel };
-export { panelOf };
+export { lookup, ORIENTED, panelOf, QR_PREFIX };

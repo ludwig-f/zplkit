@@ -4,7 +4,7 @@ import type { TextChange } from "@zplkit/core/internal";
 import type { DesignField } from "@zplkit/render/internal";
 import type { Design } from "./fields";
 import { dotsPerUnit, inUnits, moveFields } from "./move";
-import { panelOf, type OptionId } from "./options";
+import { lookup, ORIENTED, panelOf, QR_PREFIX, type OptionId } from "./options";
 
 type Value = string | number | boolean;
 
@@ -29,8 +29,11 @@ const anchorOf = (target: Target): number | undefined =>
 const prefixAt = ({ design }: Target, index: number): string =>
   design.zpl.charAt(design.commands[index]?.span?.start ?? 0) || "^";
 
-/** Change the data of the field's ^FD, with ^FH and hex escapes if it needs them */
-const setData = (target: Target, text: string): TextChange[] => {
+/**
+ * Change the data of the field's ^FD, with ^FH and hex escapes if it needs
+ * them; `keep` is what stays at the start of the data, like a QR code's "QA,"
+ */
+const setData = (target: Target, text: string, keep = ""): TextChange[] => {
   const { design } = target;
   const index = find(target, "FieldData");
   const command = index === undefined ? undefined : design.commands[index];
@@ -42,7 +45,7 @@ const setData = (target: Target, text: string): TextChange[] => {
   const { start, end } = command.span;
   const escaped = escapeFieldData(text);
   const changes: TextChange[] = [
-    { from: start + 3, to: end, insert: escaped.data },
+    { from: start + 3, to: end, insert: keep + escaped.data },
   ];
   if (escaped.needsHexIndicator) {
     const prefix = prefixAt(target, index);
@@ -147,6 +150,163 @@ const setBlock = (target: Target, on: boolean): TextChange[] => {
   ];
 };
 
+/** The command that draws the field's barcode, like ^BC, by its index */
+const barcodeIndex = ({ design, field }: Target): number | undefined =>
+  field.commands.find((i) => {
+    const span = design.commands[i]?.span;
+    const text = span ? design.zpl.slice(span.start, span.end) : "";
+    return /^[\^~]B[0-9A-Z]/i.test(text) && !/^[\^~]BY/i.test(text);
+  });
+
+/** The text of a field's data, if it has any */
+const dataOf = ({ design }: Target, index: number | undefined): string => {
+  const command = index === undefined ? undefined : design.commands[index];
+  return command?.type === "FieldData" ? command.data : "";
+};
+
+/**
+ * Whether a later barcode on the label takes its width from this field's ^BY,
+ * so changing it would change that barcode too: the first later barcode
+ * with no ^BY of its own comes before any that sets one
+ */
+const laterBarcodesRelyOn = ({ design, field, label }: Target): boolean => {
+  const fields = design.labels[label].fields;
+  const lastOf = (f: DesignField) => f.commands[f.commands.length - 1];
+  let from = lastOf(field);
+  for (const later of fields.slice(fields.indexOf(field) + 1)) {
+    const to = lastOf(later);
+    // A ^BY before it, in the field or between fields, sets its own width
+    const sets = design.commands.some(
+      (c, i) =>
+        i > from &&
+        i <= to &&
+        c.type === "BarcodeDefaults" &&
+        c.moduleWidth !== undefined
+    );
+    if (sets) return false;
+    const isQr = later.commands.some(
+      (i) => design.commands[i]?.type === "QrCode"
+    );
+    if (later.kind === "barcode" && !isQr) return true;
+    from = to;
+  }
+  return false;
+};
+
+/** Change a barcode's bar width: its own ^BY, which later barcodes don't pick up */
+const setBarWidth = (target: Target, value: number): TextChange[] => {
+  const { design, field } = target;
+  const width = Math.min(10, Math.max(1, Math.round(value)));
+  const found = (property: string) =>
+    lookup(design, field, "BarcodeDefaults", property);
+  const before = {
+    moduleWidth: found("moduleWidth")?.command.moduleWidth ?? 2,
+    ratio: found("ratio")?.command.ratio ?? 3,
+    height: found("height")?.command.height ?? 10,
+  };
+  if (before.moduleWidth === width) return [];
+
+  const changes: TextChange[] = [];
+  const own = find(target, "BarcodeDefaults");
+  const ownCommand = own === undefined ? undefined : design.commands[own];
+  if (ownCommand?.type === "BarcodeDefaults") {
+    changes.push(editParameters(design.zpl, ownCommand, { 0: width }));
+  } else {
+    const index = barcodeIndex(target);
+    const span = index === undefined ? undefined : design.commands[index]?.span;
+    if (index === undefined || !span) return [];
+    changes.push({
+      from: span.start,
+      to: span.start,
+      insert: `${prefixAt(target, index)}BY${width}`,
+    });
+  }
+
+  if (laterBarcodesRelyOn(target)) {
+    const last = field.commands[field.commands.length - 1];
+    const end = design.commands[last]?.span?.end;
+    if (end === undefined) return [];
+    const prefix = prefixAt(target, field.commands[0]);
+    changes.push({
+      from: end,
+      to: end,
+      insert: `${prefix}BY${before.moduleWidth},${before.ratio},${before.height}`,
+    });
+  }
+  return changes;
+};
+
+/** Change one parameter of the field's barcode command */
+const setBarcodeParameter = (
+  target: Target,
+  changes: Record<number, string | number>
+): TextChange[] => {
+  const index = barcodeIndex(target);
+  const command =
+    index === undefined ? undefined : target.design.commands[index];
+  return command ? [editParameters(target.design.zpl, command, changes)] : [];
+};
+
+/** Barcode options: its own parameters, bar width, and a QR code's recovery and data */
+const setBarcode = (
+  target: Target,
+  id: OptionId,
+  value: Value
+): TextChange[] => {
+  const { design, dots } = target;
+  const index = barcodeIndex(target);
+  const command = index === undefined ? undefined : design.commands[index];
+  const perUnit = index === undefined ? 1 : dots[index];
+  const isQr = command?.type === "QrCode";
+  const dataIndex = find(target, "FieldData");
+  const prefix = QR_PREFIX.exec(dataOf(target, dataIndex))?.[0];
+
+  switch (id) {
+    case "data":
+      if (!isQr) return setData(target, String(value));
+      return prefix ? setData(target, String(value), prefix) : [];
+    case "recovery": {
+      const span =
+        dataIndex === undefined ? undefined : design.commands[dataIndex]?.span;
+      if (!prefix || !span) return [];
+      return [
+        { from: span.start + 3, to: span.start + 4, insert: String(value) },
+      ];
+    }
+    case "magnification": {
+      if (command?.type !== "QrCode" || !command.span) return [];
+      const text = design.zpl.slice(command.span.start + 3, command.span.end);
+      const model = text.split(",")[1]?.trim();
+      const size = Math.min(100, Math.max(1, Math.round(Number(value))));
+      return setBarcodeParameter(
+        target,
+        model ? { 2: size } : { 1: 2, 2: size }
+      );
+    }
+    case "barWidth":
+      return setBarWidth(target, Number(value));
+    case "barHeight":
+      return setBarcodeParameter(target, {
+        1: inUnits(Math.max(1, Number(value)), perUnit),
+      });
+    case "textLine":
+      return setBarcodeParameter(
+        target,
+        value === "none"
+          ? { 2: "N" }
+          : { 2: "Y", 3: value === "above" ? "Y" : "N" }
+      );
+    case "checkDigit":
+      return setBarcodeParameter(target, { 4: value ? "Y" : "N" });
+    case "rotation":
+      return command?.type === "Code128" || ORIENTED.has(command?.type as never)
+        ? setBarcodeParameter(target, { 0: String(value) })
+        : [];
+    default:
+      return [];
+  }
+};
+
 /**
  * The changes to the ZPL that set one option of a field on a label, sorted
  * and not overlapping; empty when nothing changes. Commands the option
@@ -165,10 +325,15 @@ const setOption = (
 
   let changes: TextChange[] = [];
   if (id === "contents") changes = setData(target, String(value));
-  else if (TEXT_STYLE.has(id)) changes = setStyle(target, id, value);
+  else if (id === "data" || id === "recovery" || id === "magnification") {
+    changes = setBarcode(target, id, value);
+  } else if (id === "rotation" && field.kind === "barcode") {
+    changes = setBarcode(target, id, value);
+  } else if (TEXT_STYLE.has(id)) changes = setStyle(target, id, value);
   else if (id === "x" || id === "y") {
     changes = setPosition(target, id, Number(value));
   } else if (id === "block") changes = setBlock(target, Boolean(value));
+  else changes = setBarcode(target, id, value);
 
   return changes
     .filter(({ from, to, insert }) => design.zpl.slice(from, to) !== insert)

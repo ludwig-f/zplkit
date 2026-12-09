@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { TextChange } from "@zplkit/core/internal";
 import { designFor } from "./fields";
 import { setOption } from "./option-edits";
-import type { OptionId } from "./options";
+import { panelOf, type OptionId } from "./options";
 
 const options = { widthMm: 50, heightMm: 25, dpmm: 8 };
 
@@ -107,5 +107,99 @@ describe("setOption text", () => {
   test("turning a text block off removes it", () => {
     const block = "^XA^FO10,10^A0N,30,30^FB390,1,0,L^FDHi^FS^XZ";
     expect(edit(block, "block", false)).toBe(zpl);
+  });
+});
+
+describe("setOption Code 128", () => {
+  const zpl = "^XA^FO10,10^BCN,60^FD1^FS^XZ";
+
+  test("bar height", () => {
+    expect(edit(zpl, "barHeight", 100)).toBe("^XA^FO10,10^BCN,100^FD1^FS^XZ");
+  });
+
+  test("text line none, below and above", () => {
+    expect(edit(zpl, "textLine", "above")).toBe(
+      "^XA^FO10,10^BCN,60,Y,Y^FD1^FS^XZ"
+    );
+    expect(edit(zpl, "textLine", "below")).toBe(
+      "^XA^FO10,10^BCN,60,Y,N^FD1^FS^XZ"
+    );
+    expect(edit(zpl, "textLine", "none")).toBe(
+      "^XA^FO10,10^BCN,60,N^FD1^FS^XZ"
+    );
+  });
+
+  test("check digit and rotation", () => {
+    expect(edit(zpl, "checkDigit", true)).toBe(
+      "^XA^FO10,10^BCN,60,,,Y^FD1^FS^XZ"
+    );
+    expect(edit(zpl, "rotation", "R")).toBe("^XA^FO10,10^BCR,60^FD1^FS^XZ");
+  });
+
+  test("data is escaped like contents", () => {
+    expect(edit(zpl, "data", "A^B")).toBe(
+      "^XA^FO10,10^BCN,60^FH^FDA_5EB^FS^XZ"
+    );
+  });
+
+  test("bar width gives the field its own ^BY and later barcodes keep theirs", () => {
+    const two = "^XA^BY3^FO10,10^BCN,60^FD1^FS^FO10,100^BCN,60^FD2^FS^XZ";
+    const changed = edit(two, "barWidth", 4);
+    expect(changed).toBe(
+      "^XA^BY3^FO10,10^BY4^BCN,60^FD1^FS^BY3,3,10^FO10,100^BCN,60^FD2^FS^XZ"
+    );
+    // Designed again, the first is 4 wide and the second still 3
+    const design = designFor(changed, options);
+    const [first, second] = design.labels[0].fields;
+    const width = (field: typeof first) =>
+      panelOf(design, field, 0, []).options.find((o) => o.id === "barWidth")
+        ?.value;
+    expect([width(first), width(second)]).toEqual([4, 3]);
+  });
+
+  test("bar width edits the field's own ^BY, and keeps later barcodes as they were", () => {
+    expect(edit("^XA^FO10,10^BY2^BCN,60^FD1^FS^XZ", "barWidth", 4)).toBe(
+      "^XA^FO10,10^BY4^BCN,60^FD1^FS^XZ"
+    );
+    const own = "^XA^FO10,10^BY2,2.5^BCN,60^FD1^FS^FO10,100^BCN,60^FD2^FS^XZ";
+    expect(edit(own, "barWidth", 4)).toBe(
+      "^XA^FO10,10^BY4,2.5^BCN,60^FD1^FS^BY2,2.5,10^FO10,100^BCN,60^FD2^FS^XZ"
+    );
+  });
+
+  test("no ^BY is added after the field when the next barcode has its own", () => {
+    const zpl2 = "^XA^FO1,1^BCN,60^FD1^FS^BY5^FO1,100^BCN,60^FD2^FS^XZ";
+    expect(edit(zpl2, "barWidth", 4)).toBe(
+      "^XA^FO1,1^BY4^BCN,60^FD1^FS^BY5^FO1,100^BCN,60^FD2^FS^XZ"
+    );
+  });
+});
+
+describe("setOption QR code", () => {
+  const zpl = "^XA^FO10,10^BQN,2,4^FDQA,old^FS^XZ";
+
+  test("data keeps the recovery prefix", () => {
+    expect(edit(zpl, "data", "new")).toBe("^XA^FO10,10^BQN,2,4^FDQA,new^FS^XZ");
+  });
+
+  test("recovery changes the first letter of the data", () => {
+    expect(edit(zpl, "recovery", "H")).toBe(
+      "^XA^FO10,10^BQN,2,4^FDHA,old^FS^XZ"
+    );
+  });
+
+  test("magnification", () => {
+    expect(edit(zpl, "magnification", 6)).toBe(
+      "^XA^FO10,10^BQN,2,6^FDQA,old^FS^XZ"
+    );
+    expect(edit("^XA^FO10,10^BQN^FDQA,old^FS^XZ", "magnification", 6)).toBe(
+      "^XA^FO10,10^BQN,2,6^FDQA,old^FS^XZ"
+    );
+  });
+
+  test("a recovery or data edit refuses data without a prefix", () => {
+    const bare = "^XA^FO10,10^BQN,2,4^FDold^FS^XZ";
+    expect(edit(bare, "data", "new")).toBe(bare);
+    expect(edit(bare, "recovery", "H")).toBe(bare);
   });
 });
