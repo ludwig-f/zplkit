@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { designFor } from "./fields";
 import {
+  freeSpot,
   addField,
   addFieldAt,
   canRemove,
@@ -358,5 +359,32 @@ describe("added and pasted fields land where they were put", () => {
       expect(addFieldAt(design, 0, "text", 80, 80)).toBeUndefined();
       expect(pasteFieldAt(design, 0, "^FO0,0^FDHi^FS", 80, 80)).toBeUndefined();
     }
+  });
+});
+
+describe("freeSpot", () => {
+  const at = (x: number, y: number) => ({
+    bounds: { x, y, width: 50, height: 20 },
+  });
+
+  test("keeps a spot nothing is near", () => {
+    expect(freeSpot([at(300, 300)], 40, 50, 20)).toEqual({ x: 40, y: 50 });
+  });
+
+  test("steps down and right past fields already there", () => {
+    expect(freeSpot([at(40, 50)], 40, 50, 20)).toEqual({ x: 60, y: 70 });
+    expect(freeSpot([at(40, 50), at(60, 70)], 40, 50, 20)).toEqual({
+      x: 80,
+      y: 90,
+    });
+  });
+
+  test("stays on the label", () => {
+    const crowded = Array.from({ length: 30 }, (_, i) =>
+      at(40 + 20 * i, 50 + 20 * i)
+    );
+    const { x, y } = freeSpot(crowded, 40, 50, 20, { width: 200, height: 150 });
+    expect(x).toBeLessThan(200);
+    expect(y).toBeLessThan(150);
   });
 });

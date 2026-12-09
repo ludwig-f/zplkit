@@ -24,7 +24,12 @@ import {
   type Handle,
 } from "./drag";
 import { fieldAt, type Design } from "./fields";
-import { addFieldAt, pasteFieldAt, type NewField } from "./fields-edit";
+import {
+  addFieldAt,
+  freeSpot,
+  pasteFieldAt,
+  type NewField,
+} from "./fields-edit";
 import {
   grow,
   labelAt,
@@ -340,13 +345,14 @@ export default function DesignOverlay({
     const at = toDots(box, centre.x, centre.y);
     const { width, height } = design.labels[label];
     // The field's corner sits half a default field up and left of the middle
-    const placed = addFieldAt(
-      design,
-      label,
-      addRequest.kind,
+    const spot = freeSpot(
+      design.labels[label].fields,
       Math.min(Math.max(Math.floor(at.x - 60), 0), width - 1),
-      Math.min(Math.max(Math.floor(at.y - 30), 0), height - 1)
+      Math.min(Math.max(Math.floor(at.y - 30), 0), height - 1),
+      20,
+      { width, height }
     );
+    const placed = addFieldAt(design, label, addRequest.kind, spot.x, spot.y);
     if (!placed) {
       onNotice(
         "Can't add a field here: this label changes the command prefix, is shifted or mirrored, or has no ^XZ."
