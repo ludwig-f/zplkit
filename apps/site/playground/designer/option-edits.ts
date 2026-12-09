@@ -1,8 +1,9 @@
 import { escapeFieldData } from "@zplkit/core";
-import { editParameters } from "@zplkit/core/internal";
+import { changesDelimiter, editParameters } from "@zplkit/core/internal";
 import type { TextChange } from "@zplkit/core/internal";
 import type { DesignField } from "@zplkit/render/internal";
 import type { Design } from "./fields";
+import { canRemove, rangeOf } from "./fields-edit";
 import { dotsPerUnit, inUnits, moveFields } from "./move";
 import { lookup, ORIENTED, panelOf, QR_PREFIX, type OptionId } from "./options";
 
@@ -307,6 +308,44 @@ const setBarcode = (
   }
 };
 
+/** Change a box's size, line, color or corners: the parameters of its ^GB */
+const setBox = (target: Target, id: OptionId, value: Value): TextChange[] => {
+  const { design, dots } = target;
+  const index = find(target, "GraphicBox");
+  const command = index === undefined ? undefined : design.commands[index];
+  if (index === undefined || command?.type !== "GraphicBox") return [];
+  const length = (n: number) => inUnits(Math.max(1, n), dots[index]);
+  const changes: Record<string, Record<number, string | number>> = {
+    boxWidth: { 0: length(Number(value)) },
+    boxHeight: { 1: length(Number(value)) },
+    thickness: { 2: length(Number(value)) },
+    color: { 3: value === "W" ? "W" : "B" },
+    rounding: { 4: Math.min(8, Math.max(0, Math.round(Number(value)))) },
+  };
+  return id in changes
+    ? [editParameters(design.zpl, command, changes[id])]
+    : [];
+};
+
+/**
+ * Replace a field's whole text, from its first command to its last, with ZPL
+ * the person wrote. Refused, with no changes, for text that starts or ends a
+ * label or changes the prefix or delimiter, and for fields that aren't
+ * written in one piece from ^FO or ^FT to ^FS.
+ */
+const replaceRaw = (design: Design, key: number, zpl: string): TextChange[] => {
+  const field = design.labels
+    .flatMap((label) => label.fields)
+    .find((f) => f.key === key);
+  const range = field && rangeOf(design, field);
+  if (!field || !range || !canRemove(field, design)) return [];
+  if (changesDelimiter(design.zpl)) return [];
+  if (design.zpl.charAt(range.from) !== "^") return [];
+  if (/[\^~]\s*(X[AZ]|C[CDT])/i.test(zpl)) return [];
+  if (design.zpl.slice(range.from, range.to) === zpl) return [];
+  return [{ from: range.from, to: range.to, insert: zpl }];
+};
+
 /**
  * The changes to the ZPL that set one option of a field on a label, sorted
  * and not overlapping; empty when nothing changes. Commands the option
@@ -333,6 +372,7 @@ const setOption = (
   else if (id === "x" || id === "y") {
     changes = setPosition(target, id, Number(value));
   } else if (id === "block") changes = setBlock(target, Boolean(value));
+  else if (field.kind === "box") changes = setBox(target, id, value);
   else changes = setBarcode(target, id, value);
 
   return changes
@@ -340,4 +380,4 @@ const setOption = (
     .sort((a, b) => a.from - b.from);
 };
 
-export { setOption };
+export { replaceRaw, setOption };

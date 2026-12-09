@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TextChange } from "@zplkit/core/internal";
 import { designFor } from "./fields";
-import { setOption } from "./option-edits";
+import { replaceRaw, setOption } from "./option-edits";
 import { panelOf, type OptionId } from "./options";
 
 const options = { widthMm: 50, heightMm: 25, dpmm: 8 };
@@ -201,5 +201,90 @@ describe("setOption QR code", () => {
     const bare = "^XA^FO10,10^BQN,2,4^FDold^FS^XZ";
     expect(edit(bare, "data", "new")).toBe(bare);
     expect(edit(bare, "recovery", "H")).toBe(bare);
+  });
+});
+
+describe("setOption box", () => {
+  const zpl = "^XA^FO10,10^GB100,50,3^FS^XZ";
+
+  test("size, line, color and corners", () => {
+    expect(edit(zpl, "boxWidth", 200)).toBe("^XA^FO10,10^GB200,50,3^FS^XZ");
+    expect(edit(zpl, "boxHeight", 80)).toBe("^XA^FO10,10^GB100,80,3^FS^XZ");
+    expect(edit(zpl, "thickness", 5)).toBe("^XA^FO10,10^GB100,50,5^FS^XZ");
+    expect(edit(zpl, "color", "W")).toBe("^XA^FO10,10^GB100,50,3,W^FS^XZ");
+    expect(edit(zpl, "rounding", 3)).toBe("^XA^FO10,10^GB100,50,3,,3^FS^XZ");
+  });
+
+  test("rounding stays between 0 and 8", () => {
+    expect(edit(zpl, "rounding", 12)).toBe("^XA^FO10,10^GB100,50,3,,8^FS^XZ");
+  });
+
+  test("sizes are in dots and written in ^MU units", () => {
+    const mm = "^XA^MUM^FO1,1^GB10,5,1^FS^XZ";
+    expect(edit(mm, "boxWidth", 160)).toBe("^XA^MUM^FO1,1^GB20,5,1^FS^XZ");
+  });
+});
+
+describe("setOption stored formats", () => {
+  const zpl =
+    "^XA^DFR:BOX.ZPL^FS^FO10,10^A0N,30^FN1^FS^XZ" +
+    "^XA^XFR:BOX.ZPL^FN1^FDa^FS^XZ^XA^XFR:BOX.ZPL^FN1^FDb^FS^XZ";
+
+  test("contents change the data of the label it's on, and no other", () => {
+    expect(edit(zpl, "contents", "New", 1)).toBe(
+      zpl.replace("^FN1^FDb", "^FN1^FDNew")
+    );
+    expect(edit(zpl, "contents", "New", 0)).toBe(
+      zpl.replace("^FN1^FDa", "^FN1^FDNew")
+    );
+  });
+
+  test("size changes the one written format, so every label", () => {
+    expect(edit(zpl, "height", 50, 1)).toBe(zpl.replace("^A0N,30", "^A0N,50"));
+  });
+});
+
+describe("replaceRaw", () => {
+  const zpl = "^XA\n^FO10,10^B4N,10^FDx^FS\n^FO50,50^GB10,10,1^FS\n^XZ";
+  const design = designFor(zpl, options);
+  const raw = design.labels[0].fields[0];
+
+  test("replaces the field's text and nothing else", () => {
+    expect(
+      apply(zpl, replaceRaw(design, raw.key, "^FO10,10^B4N,12^FDy^FS"))
+    ).toBe("^XA\n^FO10,10^B4N,12^FDy^FS\n^FO50,50^GB10,10,1^FS\n^XZ");
+  });
+
+  test("the same text changes nothing", () => {
+    expect(replaceRaw(design, raw.key, "^FO10,10^B4N,10^FDx^FS")).toEqual([]);
+  });
+
+  test("refuses text that ends or starts a label, or changes the prefix or delimiter", () => {
+    for (const bad of [
+      "^FO10,10^FDx^FS^XZ",
+      "^XA^FO10,10^FDx^FS",
+      "^CC+^FO10,10^FDx^FS",
+      "^CD;^FO10,10^FDx^FS",
+      "~CT+^FO10,10^FDx^FS",
+    ]) {
+      expect(replaceRaw(design, raw.key, bad)).toEqual([]);
+    }
+  });
+
+  test("refuses ZPL that has a different delimiter already", () => {
+    const delimited = "^XA^CD;^FO10,10^B4N,10^FDx^FS^XZ";
+    const d = designFor(delimited, options);
+    expect(replaceRaw(d, d.labels[0].fields[0].key, "^FO1,1^FDx^FS")).toEqual(
+      []
+    );
+  });
+
+  test("refuses a field written in pieces, like one in a stored format", () => {
+    const stored =
+      "^XA^DFR:BOX.ZPL^FS^FO10,10^A0N,30^FN1^FS^XZ^XA^XFR:BOX.ZPL^FN1^FDa^FS^XZ";
+    const d = designFor(stored, options);
+    expect(replaceRaw(d, d.labels[0].fields[0].key, "^FO1,1^FDx^FS")).toEqual(
+      []
+    );
   });
 });
