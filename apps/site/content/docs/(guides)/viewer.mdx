@@ -1,0 +1,63 @@
+---
+title: Designing in the viewer
+description: Move, resize, edit and add fields on the label in the ZPL viewer, with the ZPL kept as the source.
+---
+
+The [ZPL viewer](/viewer) draws your label, and you can edit it right on the picture. Click a field to select it, drag it, change its options, or add new ones. Every change is written back into the ZPL in the editor, so the text is always the label: there is no separate design file, and anything you do on the picture is something you could have typed.
+
+Edits are small. Moving a field changes its `^FO` and nothing else, and ZPL you didn't touch is never reformatted or reordered.
+
+## Selecting
+
+- **Click** a field to select it. Shift-click adds or removes fields from the selection, and dragging on empty space draws a box that selects what it touches.
+- **Alt-click** selects the field underneath when fields overlap.
+- **The editor** follows too: put the cursor in a field's ZPL and that field is selected on the label, and its lines are highlighted in the editor.
+- **Escape** clears the selection, or cancels a drag in progress.
+
+Fields marked with amber outlines have lint problems, and hatched outlines are fields the renderer doesn't draw yet. Both can still be selected and moved.
+
+## Moving and resizing
+
+Drag a field to move it. Guides appear when it lines up with other fields or the label's edges, and the position is shown in the unit you picked under **View**. The arrow keys move the selection by one dot, and Shift with an arrow by ten.
+
+Handles on a selected field resize it. Text changes its size, a box its width and height, a barcode its height, and so on, by rewriting the numbers in its ZPL.
+
+With several fields selected, an align bar lets you line them up by their edges or middles, and spread them out evenly.
+
+**⌘D** (Ctrl+D) duplicates the selection, and **Delete** removes it.
+
+## The options of a field
+
+With exactly one field selected, a panel opens next to it with everything you can change for that kind of field: contents, font, size, rotation and position for text; data, height, bar width, text line and check digit for barcodes; the level and magnification of a QR code; width, height, thickness, color and rounding of a box.
+
+Each control edits the ZPL as you use it, and one control's edits are a single step in undo. Text with `^` or `~` in it is written with `^FH` and hex escapes so it prints as you typed it.
+
+Fields zplkit doesn't fully understand show their raw ZPL, which you can edit, and the panel says so. The **×** closes the panel, and so does pressing on the empty bench outside the label; the field stays selected.
+
+## Several labels
+
+ZPL often makes more than one label. Fields on any label shown can be selected and edited. A field written once but printed on several labels, such as copies, serial numbers or a stored format, moves on all of them together, and its panel says so. Data that belongs to one label, such as the `^FN` values of a stored format, is edited on that label only.
+
+## Adding fields
+
+Choose **Text**, **Code 128**, **QR code** or **Box** in the corner of the bench, then click the label where it should go. The new field is selected and its options open. Press Escape to put the tool down.
+
+You can also paste a field's ZPL, for example `^FO10,10^A0N,40^FDHello^FS`, with ⌘V (Ctrl+V) while the label is focused. It lands under the pointer. Text that isn't a whole field is left alone.
+
+Adding and pasting are refused on labels where a position on the picture wouldn't be the printed one: labels that change the command prefix with `^CC` or `^CD`, are shifted with `^LS` or `^LT`, or are mirrored or inverted. The viewer says so rather than guess.
+
+## Undo
+
+Undo and redo cover edits on the label and in the editor as one history, so ⌘Z (Ctrl+Z) steps back through whatever you did last, wherever you did it.
+
+## Zoom and pan
+
+Zoom with Ctrl or ⌘ and the scroll wheel, a pinch on a trackpad, or the buttons in the corner of the bench. The percentage button fits the label to the pane again. Scroll to pan, or drag with the middle mouse button, hold Space and drag, or drag on the bench outside the label.
+
+## On a phone
+
+Tapping a field selects it and opens its options as a sheet at the bottom of the screen, where you can change the same things. Moving, resizing and adding fields are for a mouse or trackpad.
+
+## Getting the label into code
+
+**Show code** and **Open in playground** turn the label you designed into JSX or method calls, as they do for any ZPL. To turn values into props and map rows to labels, continue in the [playground](/playground).
