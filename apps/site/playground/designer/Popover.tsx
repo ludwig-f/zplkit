@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import type { TransactionSpec } from "@codemirror/state";
 import type { DesignField } from "@zplkit/render/internal";
@@ -21,8 +21,12 @@ type PopoverProps = {
   label: number;
   problems: readonly Problem[];
   unit: Unit;
-  /** Where the field is, in px from the top of the overlay, to sit level with it */
-  top: number;
+  /** Where to sit, in px from the overlay's corner: next to the field, in view */
+  at: { x: number; y: number };
+  /** The tallest it may be, so it fits the visible bench */
+  maxHeight: number;
+  /** Called with its size when that changes, to place it */
+  onSize: (size: { width: number; height: number }) => void;
   /** Where the editor's cursor is, if the person put it there: the option it's nearest is marked */
   cursorAt?: number;
   /** Apply an edit to the editor */
@@ -69,7 +73,9 @@ export default function Popover({
   label,
   problems,
   unit,
-  top,
+  at,
+  maxHeight,
+  onSize,
   cursorAt,
   apply,
   onReveal,
@@ -80,6 +86,22 @@ export default function Popover({
   onUndo,
   onRedo,
 }: PopoverProps) {
+  const box = useRef<HTMLElement>(null);
+  const sizeRef = useRef(onSize);
+  sizeRef.current = onSize;
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const report = () =>
+      sizeRef.current({
+        width: element.offsetWidth,
+        height: element.offsetHeight,
+      });
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const panel = useMemo(
     () => panelOf(design, field, label, problems),
     [design, field, label, problems]
@@ -225,9 +247,10 @@ export default function Popover({
 
   return (
     <aside
+      ref={box}
       className="popover"
       aria-label={`${panel.kind} options`}
-      style={{ top } as CSSProperties}
+      style={{ left: at.x, top: at.y, maxHeight } as CSSProperties}
       onKeyDown={keys}
       // The popover isn't the label: its clicks are its own
       onPointerDown={(event) => event.stopPropagation()}

@@ -1,16 +1,15 @@
 /*
- * The field popover: page chrome beside the label, in the bench's right
- * gutter. It's not paper, so it uses the site's tokens in light and dark.
+ * The field popover: page chrome next to the selected field, placed in
+ * DesignOverlay to stay in view. It's not paper, so it uses the site's
+ * tokens in light and dark.
  */
 .designer .popover {
   --popover-width: 284px;
 
   position: absolute;
-  left: calc(100% + 18px);
   z-index: 5;
   box-sizing: border-box;
   width: var(--popover-width);
-  max-height: min(78vh, 640px);
   overflow: auto;
   padding: 12px 14px 12px;
   border: 1px solid var(--zk-rule-strong);

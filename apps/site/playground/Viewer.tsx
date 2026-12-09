@@ -19,6 +19,7 @@ import { format } from "@zplkit/core";
 import { convert } from "@zplkit/core/convert";
 import type { ConvertOptions } from "@zplkit/core/convert";
 import Bench from "./Bench";
+import { useBenchView, ZoomControls } from "./bench-view";
 import { useFonts } from "./fonts";
 import CodePanel from "./CodePanel";
 import examples from "./examples";
@@ -233,6 +234,7 @@ export default function Viewer() {
     selection.keys.length === 1
       ? `${selection.label}:${selection.keys[0]}`
       : undefined;
+  const view = useBenchView();
   const popoverOpen = selectedKey !== undefined && closedFor !== selectedKey;
   useEffect(() => {
     if (closedFor !== selectedKey) setClosedFor(undefined);
@@ -820,9 +822,8 @@ export default function Viewer() {
             </p>
           )}
           <div
-            className={`bench-area${blocked ? " dimmed" : ""}${
-              popoverOpen && frozen === undefined ? " with-popover" : ""
-            }`}
+            ref={view.area}
+            className={`bench-area${blocked ? " dimmed" : ""}`}
           >
             <Bench
               widthMm={labelSize.width}
@@ -831,6 +832,7 @@ export default function Viewer() {
               unit={unit}
               onCursor={setCursor}
               labels={images.length}
+              zoom={view.zoom}
               quiet={selection.keys.length > 0 || frozen !== undefined}
               extent={
                 frozen === undefined ? extentOf(design, selection) : undefined
@@ -898,6 +900,11 @@ export default function Viewer() {
                 }}
               />
             </Bench>
+            <ZoomControls
+              zoom={view.zoom}
+              zoomTo={view.zoomTo}
+              fit={view.fit}
+            />
           </div>
         </section>
       </div>

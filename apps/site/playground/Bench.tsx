@@ -45,6 +45,12 @@ type BenchProps = {
    * @defaultValue 1
    */
   labels?: number;
+  /**
+   * How much larger than the size that fits the pane the label is drawn; the
+   * pane scrolls when it's more than fits
+   * @defaultValue 1
+   */
+  zoom?: number;
   children: ReactNode;
 };
 
@@ -166,6 +172,7 @@ export default function Bench({
   quiet = false,
   extent,
   labels = 1,
+  zoom = 1,
   children,
 }: BenchProps) {
   const [hover, setHover] = useState<Hover>();
@@ -225,7 +232,10 @@ export default function Bench({
       <div
         className="liner"
         style={{
-          width: `min(100%, ${widthMm * MAX_PX_PER_MM + RULER_PX + 20}px)`,
+          width: `calc(min(100%, ${
+            widthMm * MAX_PX_PER_MM + RULER_PX + 20
+          }px) * ${zoom})`,
+          maxWidth: zoom > 1 ? "none" : undefined,
         }}
       >
         <div
