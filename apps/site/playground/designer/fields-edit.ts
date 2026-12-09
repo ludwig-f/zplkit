@@ -259,4 +259,11 @@ const deleteFields = (design: Design, keys: number[]): TextChange[] =>
   });
 
 export type { NewField };
-export { addField, canRemove, deleteFields, duplicateFields, pasteField };
+export {
+  addField,
+  canRemove,
+  deleteFields,
+  duplicateFields,
+  pasteField,
+  rangeOf,
+};

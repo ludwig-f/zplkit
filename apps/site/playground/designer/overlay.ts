@@ -324,13 +324,18 @@ const extentOf = (
 };
 
 export {
+  barcodeCommand,
   captionOf,
   captionSide,
   cropsFor,
   describeSelection,
   extentOf,
+  formatName,
   guideName,
   handlesFor,
+  kindOf,
+  lineAt,
+  lineOf,
   positionIn,
   problemKeys,
   sharing,
