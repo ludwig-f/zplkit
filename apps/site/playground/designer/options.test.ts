@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { designFor } from "./fields";
-import { panelOf } from "./options";
+import { focusOption, panelOf } from "./options";
 import type { Problem } from "../analyze";
 
 const options = { widthMm: 50, heightMm: 25, dpmm: 8 };
@@ -94,13 +94,22 @@ describe("panelOf text", () => {
     expect(option(zpl, "height", 1)?.value).toBe(9);
   });
 
-  test("^FH contents are kept as written, with a link to their line", () => {
-    const fh = "^XA\n^FO10,20^A0N,30,25\n^FH^FDA_5EB^FS\n^XZ";
+  test("^FH contents with other escapes are kept as written, with a link to their line", () => {
+    const fh = "^XA\n^FO10,20^A0N,30,25\n^FH^FDcaf_C3_A9^FS\n^XZ";
     const p = panel(fh);
     const contents = p.options.find((o) => o.id === "contents");
     expect(contents).toMatchObject({ editable: false, line: 3 });
     expect(contents?.note).toMatch(/Kept as written: .*\^FH.*line 3/);
     expect(p.understood).toBe("partial");
+  });
+
+  test("escapes for ^, ~ and _ are shown as the characters, and can be edited", () => {
+    const fh = "^XA^FO10,20^A0N,30,25^FH^FDA_5EB_7E_5F^FS^XZ";
+    expect(option(fh, "contents")).toMatchObject({
+      value: "A^B~_",
+      editable: true,
+    });
+    expect(panel(fh).understood).toBe("full");
   });
 });
 
@@ -242,5 +251,51 @@ describe("panelOf notices", () => {
       value: "b",
       scope: "Label 2 only · ^FN1",
     });
+  });
+});
+
+describe("focusOption", () => {
+  /** The option the cursor at `marker`'s position in `zpl` opens on */
+  const focusAt = (zpl: string, marker: string, after = false) => {
+    const design = designFor(zpl, options);
+    const field = design.labels[0].fields[0];
+    const offset = zpl.indexOf(marker) + (after ? marker.length : 0);
+    return focusOption(panelOf(design, field, 0, []), design, field, offset);
+  };
+
+  test("the cursor in the data opens contents", () => {
+    const zpl = "^XA^FO10,10^A0N,30,30^FDHello^FS^XZ";
+    expect(focusAt(zpl, "Hello")).toBe("contents");
+    expect(focusAt(zpl, "^FD")).toBe("contents");
+    // At the end of the data, still in it
+    expect(focusAt(zpl, "Hello", true)).toBe("contents");
+  });
+
+  test("the cursor in the data of a barcode opens data", () => {
+    expect(focusAt("^XA^FO10,10^BCN,60^FD123^FS^XZ", "123")).toBe("data");
+  });
+
+  test("the cursor in ^A opens height, in ^BY bar width, in ^FO x", () => {
+    const text = "^XA^FO10,10^A0N,30,30^FDHi^FS^XZ";
+    expect(focusAt(text, "^A0N")).toBe("height");
+    expect(focusAt(text, "10,10")).toBe("x");
+    const bars = "^XA^FO10,10^BY3^BCN,60^FD1^FS^XZ";
+    expect(focusAt(bars, "^BY3")).toBe("barWidth");
+    expect(focusAt(bars, "^BCN")).toBe("barHeight");
+  });
+
+  test("a cursor on no command of the field opens nothing", () => {
+    const zpl = "^XA^FO10,10^A0N,30,30^FDHi^FS^XZ";
+    const inside = zpl.indexOf("^FS") + 1;
+    const design = designFor(zpl, options);
+    const field = design.labels[0].fields[0];
+    expect(
+      focusOption(panelOf(design, field, 0, []), design, field, inside)
+    ).toBeUndefined();
+  });
+
+  test("an option the panel doesn't have is not focused", () => {
+    // ^B4 fields only have a position
+    expect(focusAt("^XA^FO10,10^B4N,10^FDx^FS^XZ", "^FDx")).toBeUndefined();
   });
 });

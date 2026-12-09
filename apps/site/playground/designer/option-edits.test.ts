@@ -53,11 +53,25 @@ describe("setOption text", () => {
     expect(setOption(design, key, 0, "contents", "Ho")).toHaveLength(1);
   });
 
-  test("^FH contents are never rewritten", () => {
-    const fh = "^XA^FO10,10^A0N,30,30^FH^FDA_5EB^FS^XZ";
+  test("escapes other than the ones it writes are never rewritten", () => {
+    const fh = "^XA^FO10,10^A0N,30,30^FH^FDcaf_C3_A9^FS^XZ";
     const design = designFor(fh, options);
     const { key } = design.labels[0].fields[0];
     expect(setOption(design, key, 0, "contents", "new")).toEqual([]);
+  });
+
+  test("typing ^ then more keeps one ^FH and re-escapes the data", () => {
+    const first = edit(zpl, "contents", "H^");
+    expect(first).toBe("^XA^FO10,10^A0N,30,30^FH^FDH_5E^FS^XZ");
+    const second = edit(first, "contents", "H^i");
+    expect(second).toBe("^XA^FO10,10^A0N,30,30^FH^FDH_5Ei^FS^XZ");
+    // Under ^FH an underscore is escaped too
+    expect(edit(second, "contents", "H^i_")).toBe(
+      "^XA^FO10,10^A0N,30,30^FH^FDH_5Ei_5F^FS^XZ"
+    );
+    expect(edit(second, "contents", "Hi")).toBe(
+      "^XA^FO10,10^A0N,30,30^FH^FDHi^FS^XZ"
+    );
   });
 
   test("height, width, rotation and font edit the field's own ^A", () => {

@@ -196,6 +196,53 @@ const orientationOf = (
     .orientation ??
   "N";
 
+/** The characters the designer escapes under ^FH, by their hex code */
+const ESCAPES = new Map([
+  ["5E", "^"],
+  ["7E", "~"],
+  ["5F", "_"],
+]);
+
+/**
+ * Field data under ^FH as the characters it prints, when every escape in it
+ * is one the designer writes itself, so it can be edited and written back
+ * the same way; undefined when there are others, like UTF-8 bytes
+ */
+const unescape = (data: string): string | undefined => {
+  let known = true;
+  const text = data.replace(/_([0-9A-Fa-f]{2})/g, (_, hex: string) => {
+    const char = ESCAPES.get(hex.toUpperCase());
+    if (char === undefined) known = false;
+    return char ?? "";
+  });
+  return known ? text : undefined;
+};
+
+/** Text as field data under ^FH: ^, ~ and the indicator _ as hex escapes */
+const escape = (text: string): string =>
+  text.replace(
+    /[\^~_]/g,
+    (char) => `_${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+
+/**
+ * What a field's ^FH makes of its data: none, escapes the designer can edit
+ * (the default indicator, and only its own escapes), or others to keep
+ */
+const hexOf = (
+  design: Design,
+  field: DesignField,
+  data: string
+): "none" | "editable" | "kept" => {
+  const index = field.commands.find(
+    (i) => design.commands[i]?.type === "FieldHexIndicator"
+  );
+  const command = index === undefined ? undefined : design.commands[index];
+  if (command?.type !== "FieldHexIndicator") return "none";
+  const plain = command.indicator === undefined || command.indicator === "_";
+  return plain && unescape(data) !== undefined ? "editable" : "kept";
+};
+
 /** The contents (or a barcode's data) of a field, read as written */
 const contentsOption = (
   { design, field }: Reader,
@@ -230,16 +277,20 @@ const contentsOption = (
       note: "This label has no contents here. They come from the label that recalls the format.",
     };
   }
-  const hex = field.commands.some(
-    (i) => design.commands[i]?.type === "FieldHexIndicator"
-  );
-  if (hex) {
+  const hex = hexOf(design, field, text);
+  if (hex === "kept") {
     const line = lineAt(design.zpl, design.commands[index].span?.start ?? 0);
     return {
       ...option,
       editable: false,
       line,
       note: `Kept as written: these contents use ^FH hex escapes. Edit them on line ${line}.`,
+    };
+  }
+  if (hex === "editable") {
+    return {
+      ...option,
+      value: value ? value(unescape(text) ?? text) : unescape(text) ?? text,
     };
   }
   return option;
@@ -605,5 +656,59 @@ const panelOf = (
   };
 };
 
+/** The option each kind of command in a field sets, for opening on it */
+const OPTION_OF: Partial<Record<Command["type"], OptionId[]>> = {
+  FieldData: ["contents", "data"],
+  Font: ["height"],
+  BarcodeDefaults: ["barWidth"],
+  FieldOrigin: ["x"],
+  FieldTypeset: ["x"],
+  Code128: ["barHeight"],
+  QrCode: ["magnification"],
+  GraphicBox: ["boxWidth"],
+};
+
+/**
+ * The option whose command holds a text offset, like the editor's cursor, so
+ * the popover opens on what the person is looking at: the data for the
+ * cursor in ^FD, the height for ^A, the bar width for ^BY, x for ^FO.
+ * Nothing when the cursor is in no command that has an option in the panel.
+ */
+const focusOption = (
+  panel: Panel,
+  design: Design,
+  field: DesignField,
+  offset: number
+): OptionId | undefined => {
+  const spanOf = (index: number) => design.commands[index]?.span;
+  // Inside a command first; then the end of the data, where typing goes;
+  // then between commands, the one it starts, else the one it ends
+  const index = [
+    (i: number) => {
+      const span = spanOf(i);
+      return span && offset > span.start && offset < span.end;
+    },
+    (i: number) =>
+      design.commands[i]?.type === "FieldData" && spanOf(i)?.end === offset,
+    (i: number) => spanOf(i)?.start === offset,
+    (i: number) => spanOf(i)?.end === offset,
+  ]
+    .map((matches) => field.commands.find(matches))
+    .find((found) => found !== undefined);
+  if (index === undefined) return undefined;
+  return OPTION_OF[design.commands[index].type]?.find((id) =>
+    panel.options.some((option) => option.id === id)
+  );
+};
+
 export type { Notice, Option, OptionId, Panel };
-export { lookup, ORIENTED, panelOf, QR_PREFIX };
+export {
+  escape,
+  focusOption,
+  hexOf,
+  lookup,
+  ORIENTED,
+  panelOf,
+  QR_PREFIX,
+  unescape,
+};

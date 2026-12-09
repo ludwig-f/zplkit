@@ -5,7 +5,15 @@ import type { DesignField } from "@zplkit/render/internal";
 import type { Design } from "./fields";
 import { canRemove, rangeOf } from "./fields-edit";
 import { dotsPerUnit, inUnits, moveFields } from "./move";
-import { lookup, ORIENTED, panelOf, QR_PREFIX, type OptionId } from "./options";
+import {
+  escape,
+  hexOf,
+  lookup,
+  ORIENTED,
+  panelOf,
+  QR_PREFIX,
+  type OptionId,
+} from "./options";
 
 type Value = string | number | boolean;
 
@@ -41,9 +49,14 @@ const setData = (target: Target, text: string, keep = ""): TextChange[] => {
   if (index === undefined || command?.type !== "FieldData" || !command.span) {
     return [];
   }
-  // Escapes the person wrote are never rewritten
-  if (find(target, "FieldHexIndicator") !== undefined) return [];
   const { start, end } = command.span;
+  // Under ^FH, only escapes the designer writes are edited, and written back
+  // the same way; any others are never rewritten
+  const hex = hexOf(design, target.field, command.data);
+  if (hex === "kept") return [];
+  if (hex === "editable") {
+    return [{ from: start + 3, to: end, insert: keep + escape(text) }];
+  }
   const escaped = escapeFieldData(text);
   const changes: TextChange[] = [
     { from: start + 3, to: end, insert: keep + escaped.data },
