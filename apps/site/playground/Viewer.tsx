@@ -796,7 +796,9 @@ export default function Viewer() {
           )}
           <div
             ref={view.area}
-            className={`bench-area${blocked ? " dimmed" : ""}`}
+            className={`bench-area${blocked ? " dimmed" : ""}${
+              popoverOpen && frozen === undefined ? " sheet-open" : ""
+            }`}
           >
             <Bench
               widthMm={labelSize.width}
@@ -822,6 +824,7 @@ export default function Viewer() {
                   cursorAt={cursorAt}
                   popoverOpen={popoverOpen}
                   onClosePopover={() => setClosedFor(selectedKey)}
+                  onOpenPopover={() => setClosedFor(undefined)}
                   unit={unit}
                   onSelect={(next) => {
                     setCursorAt(undefined);

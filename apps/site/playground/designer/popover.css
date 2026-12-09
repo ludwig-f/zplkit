@@ -23,10 +23,30 @@
   -webkit-user-select: text;
 }
 
-/* Phones don't get the popover until the phone design (part 3) */
+/*
+ * Phones: the options are a sheet at the bottom of the screen, since there's
+ * no room beside the label and fingers need bigger controls. It replaces the
+ * placement the overlay writes inline, hence the !important.
+ */
 @media (max-width: 860px) {
   .designer .popover {
-    display: none;
+    position: fixed;
+    left: 0 !important;
+    right: 0;
+    bottom: 0;
+    top: auto !important;
+    width: auto;
+    max-height: 55dvh !important;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -8px 28px rgb(25 24 19 / 0.22);
+  }
+
+  .designer .popover button,
+  .designer .popover input,
+  .designer .popover select {
+    min-height: 44px;
   }
 }
 
@@ -342,4 +362,13 @@
 .designer .popover button.close:hover {
   background: var(--zk-surface);
   color: var(--zk-ink);
+}
+
+@media (max-width: 860px) {
+  .designer .popover button.close {
+    width: 44px;
+    height: 44px;
+    margin: -12px -14px -12px 0;
+    font-size: 24px;
+  }
 }

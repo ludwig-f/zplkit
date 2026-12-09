@@ -999,6 +999,15 @@
   .playground .problems-tab button.line {
     min-height: 44px;
   }
+
+  /* The field sheet covers the bottom of the screen; the label can scroll above it */
+  .playground .bench-area.sheet-open .bench {
+    padding-bottom: 55dvh;
+  }
+
+  .playground .bench-area.sheet-open .zoom-controls-anchor {
+    display: none;
+  }
 }
 
 /* Dialogs: show as code, fonts */

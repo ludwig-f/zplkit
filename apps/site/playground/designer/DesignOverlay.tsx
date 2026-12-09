@@ -78,6 +78,8 @@ type DesignOverlayProps = {
   /** Whether a single selected field shows its popover; the person can close it */
   popoverOpen: boolean;
   onClosePopover: () => void;
+  /** A click left one field selected: show its options if they were closed */
+  onOpenPopover: () => void;
   /** The unit the readout shows positions in, besides dots */
   unit: Unit;
   onSelect: (selection: Selection) => void;
@@ -239,6 +241,7 @@ export default function DesignOverlay({
   cursorAt,
   popoverOpen,
   onClosePopover,
+  onOpenPopover,
   unit,
   onSelect,
   onHover,
@@ -415,14 +418,16 @@ export default function DesignOverlay({
     setShown(undefined);
 
     if (!drag.started) {
-      if (drag.click && !cancelled) {
-        onSelect(
-          clickAt(design, drag.clickFrom, drag.label, drag.at.x, drag.at.y, {
+      if (cancelled) return;
+      const clicked = drag.click
+        ? clickAt(design, drag.clickFrom, drag.label, drag.at.x, drag.at.y, {
             shift: mods.shiftKey,
             alt: mods.altKey,
           })
-        );
-      }
+        : drag.clickFrom;
+      if (drag.click) onSelect(clicked);
+      // Clicking the one selected field brings its options back after they were closed
+      if (clicked.keys.length === 1) onOpenPopover();
       return;
     }
     if (drag.kind === "box") {
