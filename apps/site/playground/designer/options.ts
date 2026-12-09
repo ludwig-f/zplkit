@@ -105,19 +105,23 @@ const lookup = <T extends Command["type"]>(
   design: Design,
   field: DesignField,
   type: T,
-  property: string
+  property: string | string[]
 ): { command: Extract<Command, { type: T }>; index: number } | undefined => {
+  const properties = [property].flat();
   const has = (index: number) => {
     const command = design.commands[index] as Record<string, unknown>;
-    return command?.type === type && command[property] !== undefined;
+    return (
+      command?.type === type &&
+      properties.some((name) => command[name] !== undefined)
+    );
   };
   const own = field.commands.find(has);
-  const index =
-    own ??
-    Array.from(
-      { length: field.commands[0] },
-      (_, i) => field.commands[0] - 1 - i
-    ).find(has);
+  // Settings like ^CF and ^BY go back to the printer's own at each ^XA
+  let index = own;
+  for (let i = field.commands[0] - 1; index === undefined && i >= 0; i--) {
+    if (design.commands[i]?.type === "StartFormat") break;
+    if (has(i)) index = i;
+  }
   return index === undefined
     ? undefined
     : {
@@ -245,17 +249,22 @@ const textOptions = (reader: Reader, label: number): Option[] => {
   const { design, field } = reader;
   const byName = ownCommand(reader, "FontByName");
   const fallbackFont = lookup(design, field, "DefaultFont", "font");
-  const heightFrom =
-    ownCommand(reader, "Font")?.command.height !== undefined
-      ? ownCommand(reader, "Font")
-      : lookup(design, field, "DefaultFont", "height");
-  const widthFrom =
-    ownCommand(reader, "Font")?.command.width !== undefined
-      ? ownCommand(reader, "Font")
-      : lookup(design, field, "DefaultFont", "width");
   const own = ownCommand(reader, "Font") ?? byName;
-  const height = lengthOf(reader, heightFrom, "height") ?? 9;
-  const width = lengthOf(reader, widthFrom, "width") ?? height;
+  // The size comes from the field's ^A if it gives one, else the last ^CF
+  // that does. The printer's own is font A, 9 by 5.
+  const sized = (found: typeof own) =>
+    found?.command.height !== undefined || found?.command.width !== undefined
+      ? found
+      : undefined;
+  const sizeFrom =
+    sized(own) ?? lookup(design, field, "DefaultFont", ["height", "width"]);
+  const source = sizeFrom?.command as
+    | { height?: number; width?: number }
+    | undefined;
+  const per = sizeFrom ? reader.dots[sizeFrom.index] : 1;
+  // A missing height or width is the other, as the printer draws it
+  const height = source ? round((source.height ?? source.width ?? 9) * per) : 9;
+  const width = source ? round((source.width ?? source.height ?? 9) * per) : 5;
   const block = field.commands.some(
     (i) => design.commands[i]?.type === "FieldBlock"
   );
@@ -267,7 +276,7 @@ const textOptions = (reader: Reader, label: number): Option[] => {
       label: "Font",
       value: byName
         ? byName.command.name
-        : fontName ?? fallbackFont?.command.font ?? "0",
+        : fontName ?? fallbackFont?.command.font ?? "A",
       editable: !byName,
       note: byName
         ? "Kept as written: this field uses a font file."

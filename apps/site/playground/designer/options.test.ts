@@ -76,6 +76,24 @@ describe("panelOf text", () => {
     expect(option(cf, "font")?.value).toBe("0");
   });
 
+  test("a field with no ^A or ^CF uses the printer's font A, 9 by 5", () => {
+    const bare = "^XA^FO10,10^FDHi^FS^XZ";
+    expect(option(bare, "font")?.value).toBe("A");
+    expect(option(bare, "height")?.value).toBe(9);
+    expect(option(bare, "width")?.value).toBe(5);
+  });
+
+  test("a size with only a height has the same width, as the printer draws it", () => {
+    const zpl = "^XA^FO10,10^A0N,30^FDHi^FS^XZ";
+    expect(option(zpl, "height")?.value).toBe(30);
+    expect(option(zpl, "width")?.value).toBe(30);
+  });
+
+  test("^CF from an earlier label doesn't carry over", () => {
+    const zpl = "^XA^CF0,40^FO1,1^FDa^FS^XZ^XA^FO1,1^FDb^FS^XZ";
+    expect(option(zpl, "height", 1)?.value).toBe(9);
+  });
+
   test("^FH contents are kept as written, with a link to their line", () => {
     const fh = "^XA\n^FO10,20^A0N,30,25\n^FH^FDA_5EB^FS\n^XZ";
     const p = panel(fh);
