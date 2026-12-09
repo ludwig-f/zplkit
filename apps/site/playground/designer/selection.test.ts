@@ -328,3 +328,25 @@ describe("selection", () => {
     });
   });
 });
+
+describe("selectAtOffset on several labels", () => {
+  const stored =
+    "^XA^DFR:BOX.ZPL^FS^FO10,10^A0N,30^FN1^FS^XZ" +
+    "^XA^XFR:BOX.ZPL^FN1^FDa^FS^XZ^XA^XFR:BOX.ZPL^FN1^FDb^FS^XZ";
+
+  test("the cursor in one label's data selects that label, even for the same field", () => {
+    const design = designFor(stored, options);
+    const { key } = design.labels[0].fields[0];
+    const first = selectAtOffset(design, stored.indexOf("FDa"), none);
+    expect(first).toEqual({ keys: [key], label: 0 });
+    const second = selectAtOffset(design, stored.indexOf("FDb"), first);
+    expect(second).toEqual({ keys: [key], label: 1 });
+  });
+
+  test("the cursor in what the labels share keeps the label it's on", () => {
+    const design = designFor(stored, options);
+    const { key } = design.labels[0].fields[0];
+    const on = { keys: [key], label: 1 };
+    expect(selectAtOffset(design, stored.indexOf("^A0N"), on)).toBe(on);
+  });
+});
