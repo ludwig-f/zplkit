@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
+  ClipboardEvent,
   CSSProperties,
   KeyboardEvent,
   MouseEvent,
@@ -12,12 +13,18 @@ import type { TransactionSpec } from "@codemirror/state";
 import type { Rect } from "@zplkit/render/internal";
 import "./overlay.css";
 import type { Problem } from "../analyze";
-import type { Cursor } from "../Bench";
 import type { Unit } from "../settings";
 import { formatSize } from "../units";
 import type { Edge } from "./align";
-import { startDrag, type Drag, type DragKind, type Handle } from "./drag";
+import {
+  claimDragId,
+  startDrag,
+  type Drag,
+  type DragKind,
+  type Handle,
+} from "./drag";
 import { fieldAt, type Design } from "./fields";
+import { addFieldAt, pasteFieldAt, type NewField } from "./fields-edit";
 import {
   grow,
   labelAt,
@@ -30,6 +37,7 @@ import {
   type LabelBox,
 } from "./geometry";
 import { anchorPopover } from "./anchor";
+import { designerEdit } from "./history";
 import { alignEdit, alignedEdges, keyEdit } from "./keys";
 import Popover from "./Popover";
 import {
@@ -70,6 +78,8 @@ type DesignOverlayProps = {
   /** Whether a single selected field shows its popover; the person can close it */
   popoverOpen: boolean;
   onClosePopover: () => void;
+  /** A click left one field selected: show its options if they were closed */
+  onOpenPopover: () => void;
   /** The unit the readout shows positions in, besides dots */
   unit: Unit;
   onSelect: (selection: Selection) => void;
@@ -80,8 +90,12 @@ type DesignOverlayProps = {
   onDrag: (dragging: boolean) => void;
   /** Select the field at a text offset once the edit is in, e.g. a duplicate */
   onSelectAt: (offset: number) => void;
-  /** Empty space was right-clicked */
-  onPick: (cursor: Cursor) => void;
+  /** What a click on a label adds, while a tool is picked */
+  tool: NewField | undefined;
+  /** Pick or put down the tool */
+  onTool: (tool: NewField | undefined) => void;
+  /** Say why something didn't happen */
+  onNotice: (text: string) => void;
   /** Select a range of the ZPL in the editor, like a line */
   onReveal: (from: number, to: number) => void;
   onUndo: () => void;
@@ -227,13 +241,16 @@ export default function DesignOverlay({
   cursorAt,
   popoverOpen,
   onClosePopover,
+  onOpenPopover,
   unit,
   onSelect,
   onHover,
   apply,
   onDrag,
   onSelectAt,
-  onPick,
+  tool,
+  onTool,
+  onNotice,
   onReveal,
   onUndo,
   onRedo,
@@ -303,9 +320,38 @@ export default function DesignOverlay({
       ? fieldsOn(label).filter((f) => selection.keys.includes(f.key))
       : [];
 
+  /** A press with a tool picked: add that field where it was pressed */
+  const addAtPress = (event: PointerEvent<HTMLDivElement>) => {
+    const found = locate(event);
+    if (!tool || !found) return;
+    event.preventDefault();
+    const { label, at } = found;
+    const { width, height } = design.labels[label];
+    const placed = addFieldAt(
+      design,
+      label,
+      tool,
+      Math.min(Math.max(Math.floor(at.x), 0), width - 1),
+      Math.min(Math.max(Math.floor(at.y), 0), height - 1)
+    );
+    if (!placed) {
+      onNotice(
+        "Can't add a field here: this label changes the command prefix, is shifted or mirrored, or has no ^XZ."
+      );
+      return;
+    }
+    apply(designerEdit(placed.changes, { drag: claimDragId() }));
+    onSelectAt(placed.selectAt);
+    onTool(undefined);
+  };
+
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || active.current) return;
     root.current?.focus({ preventScroll: true });
+    if (tool) {
+      addAtPress(event);
+      return;
+    }
     // A handle can stick out past the label's edge, so it goes by the selection's label
     const handle = (event.target as HTMLElement).closest<HTMLElement>(
       "[data-handle]"
@@ -372,14 +418,16 @@ export default function DesignOverlay({
     setShown(undefined);
 
     if (!drag.started) {
-      if (drag.click && !cancelled) {
-        onSelect(
-          clickAt(design, drag.clickFrom, drag.label, drag.at.x, drag.at.y, {
+      if (cancelled) return;
+      const clicked = drag.click
+        ? clickAt(design, drag.clickFrom, drag.label, drag.at.x, drag.at.y, {
             shift: mods.shiftKey,
             alt: mods.altKey,
           })
-        );
-      }
+        : drag.clickFrom;
+      if (drag.click) onSelect(clicked);
+      // Clicking the one selected field brings its options back after they were closed
+      if (clicked.keys.length === 1) onOpenPopover();
       return;
     }
     if (drag.kind === "box") {
@@ -408,10 +456,48 @@ export default function DesignOverlay({
     onDrag(false);
   };
 
+  /** Where the pointer last was on a label, in dots, to paste there */
+  const lastPoint = useRef<{ label: number; x: number; y: number } | undefined>(
+    undefined
+  );
+
+  /** Paste a field's ZPL under the pointer, or at the top left of the selected label */
+  const paste = (event: ClipboardEvent<HTMLDivElement>) => {
+    // The popover's fields and the buttons are for their own text
+    if (
+      (event.target as Element).closest("input, textarea, [contenteditable]")
+    ) {
+      return;
+    }
+    const text = event.clipboardData.getData("text/plain");
+    const at = lastPoint.current ?? { label: selection.label, x: 20, y: 20 };
+    const label = design.labels[at.label] ? at.label : 0;
+    const { width, height } = design.labels[label] ?? { width: 1, height: 1 };
+    const placed = pasteFieldAt(
+      design,
+      label,
+      text,
+      Math.min(Math.max(Math.floor(at.x), 0), width - 1),
+      Math.min(Math.max(Math.floor(at.y), 0), height - 1)
+    );
+    if (!placed) {
+      // Other text is the browser's to paste; ZPL for a field is worth saying no to
+      if (/[\^~]F[OT]/i.test(text)) {
+        event.preventDefault();
+        onNotice("That ZPL can't be pasted onto this label as a field.");
+      }
+      return;
+    }
+    event.preventDefault();
+    apply(designerEdit(placed.changes, { drag: claimDragId() }));
+    onSelectAt(placed.selectAt);
+  };
+
   const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = active.current;
     if (!drag) {
       const found = locate(event);
+      lastPoint.current = found && { label: found.label, ...found.at };
       const field =
         found && fieldAt(design.labels[found.label], found.at.x, found.at.y);
       onHover(field && found && { key: field.key, label: found.label });
@@ -517,23 +603,9 @@ export default function DesignOverlay({
     return true;
   };
 
+  // Right-click is the browser's menu, except in the middle of a drag
   const contextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // No menu in the middle of a drag
-    if (active.current) {
-      event.preventDefault();
-      return;
-    }
-    const found = locate(event);
-    if (!found) return;
-    const { label, at } = found;
-    if (fieldAt(design.labels[label], at.x, at.y)) return;
-    event.preventDefault();
-    const { width, height } = design.labels[label];
-    onPick({
-      x: Math.min(Math.max(Math.floor(at.x), 0), width - 1),
-      y: Math.min(Math.max(Math.floor(at.y), 0), height - 1),
-      label,
-    });
+    if (active.current) event.preventDefault();
   };
 
   const dragging = Boolean(shown && shown.box === undefined);
@@ -936,6 +1008,7 @@ export default function DesignOverlay({
       role="application"
       aria-label={describeSelection(design, selection)}
       data-hovering={hover ? "" : undefined}
+      data-tool={tool}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={pointerUp}
@@ -945,8 +1018,10 @@ export default function DesignOverlay({
         if (drag?.pointer === event.pointerId) finish(drag, event, true);
       }}
       onPointerLeave={() => {
+        lastPoint.current = undefined;
         if (!active.current) onHover(undefined);
       }}
+      onPaste={paste}
       onKeyDown={keyDown}
       onContextMenu={contextMenu}
     >
