@@ -44,6 +44,9 @@ const THRESHOLD = 3;
 /** The next drag's id, so each drag is one undo step */
 let nextDrag = 1;
 
+/** A new id for a run of edits that undo as one step, like a drag */
+const claimDragId = (): number => nextDrag++;
+
 /** The commands that set a field's size, for the resize readout */
 const SIZE_COMMANDS = new Set<Command["type"]>([
   "GraphicBox",
@@ -253,5 +256,5 @@ const startDrag = (
   return { moveTo, started: () => started, cancel };
 };
 
-export { startDrag };
+export { claimDragId, startDrag };
 export type { Drag, DragKind, Handle };

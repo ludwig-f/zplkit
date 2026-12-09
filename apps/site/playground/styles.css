@@ -764,6 +764,13 @@
   padding: 24px 20px 40px;
 }
 
+/* Room beside the label for the field popover, which never covers it */
+@media (min-width: 861px) {
+  .playground .bench-area.with-popover .bench {
+    padding-right: 324px;
+  }
+}
+
 /* A label that wouldn't print is shown dimmed behind a dashed outline */
 .playground .bench-area.dimmed .liner {
   opacity: 0.45;

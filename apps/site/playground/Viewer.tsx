@@ -223,6 +223,8 @@ export default function Viewer() {
     label: 0,
   });
   const [hover, setHover] = useState<Hover>();
+  /** Where the cursor is in the editor, if the person put it there, for the popover to open on */
+  const [cursorAt, setCursorAt] = useState<number>();
   /** The ZPL from before a drag, which the preview shows until it ends */
   const [frozen, setFrozen] = useState<string>();
   const { zpl, width, height, dpmm } = state;
@@ -750,11 +752,12 @@ export default function Viewer() {
             value={zpl}
             problems={problems}
             onChange={changed}
-            onCursor={(offset) =>
+            onCursor={(offset) => {
+              setCursorAt(offset);
               setSelection((current) =>
                 selectAtOffset(designRef.current, offset, current)
-              )
-            }
+              );
+            }}
           />
           <div className="problems" data-open={problems.length > 0}>
             <div className="problems-header">
@@ -806,7 +809,13 @@ export default function Viewer() {
               This label would not print: {blocked}. Shown for reference.
             </p>
           )}
-          <div className={`bench-area${blocked ? " dimmed" : ""}`}>
+          <div
+            className={`bench-area${blocked ? " dimmed" : ""}${
+              selection.keys.length === 1 && frozen === undefined
+                ? " with-popover"
+                : ""
+            }`}
+          >
             <Bench
               widthMm={labelSize.width}
               heightMm={labelSize.height}
@@ -827,8 +836,12 @@ export default function Viewer() {
                   selection={selection}
                   hover={hover}
                   problems={problems}
+                  cursorAt={cursorAt}
                   unit={unit}
-                  onSelect={setSelection}
+                  onSelect={(next) => {
+                    setCursorAt(undefined);
+                    setSelection(next);
+                  }}
                   onHover={hovered}
                   apply={(spec) => editor.current?.apply(spec)}
                   onDrag={(dragging) =>
@@ -841,6 +854,7 @@ export default function Viewer() {
                     selectAt.current = { offset, zpl: latest.current };
                   }}
                   onPick={pick}
+                  onReveal={(from, to) => editor.current?.select(from, to)}
                   onUndo={() => editor.current?.undo()}
                   onRedo={() => editor.current?.redo()}
                 />

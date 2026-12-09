@@ -53,6 +53,16 @@ const lineAt = (zpl: string, offset: number): number => {
   return line;
 };
 
+/** The range of the line a text offset is on, without its line break */
+const lineRange = (
+  zpl: string,
+  offset: number
+): { from: number; to: number } => {
+  const from = zpl.lastIndexOf("\n", offset - 1) + 1;
+  const end = zpl.indexOf("\n", offset);
+  return { from, to: end === -1 ? zpl.length : end };
+};
+
 /** The line a field's first command is on */
 const lineOf = (design: Design, field: DesignField): number =>
   lineAt(design.zpl, design.commands[field.key]?.span?.start ?? 0);
@@ -336,6 +346,7 @@ export {
   kindOf,
   lineAt,
   lineOf,
+  lineRange,
   positionIn,
   problemKeys,
   sharing,

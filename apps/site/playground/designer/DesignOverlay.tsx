@@ -11,6 +11,7 @@ import type {
 import type { TransactionSpec } from "@codemirror/state";
 import type { Rect } from "@zplkit/render/internal";
 import "./overlay.css";
+import type { Problem } from "../analyze";
 import type { Cursor } from "../Bench";
 import type { Unit } from "../settings";
 import { formatSize } from "../units";
@@ -29,6 +30,7 @@ import {
   type LabelBox,
 } from "./geometry";
 import { alignEdit, alignedEdges, keyEdit } from "./keys";
+import Popover from "./Popover";
 import {
   captionOf,
   captionSide,
@@ -36,6 +38,7 @@ import {
   describeSelection,
   guideName,
   handlesFor,
+  lineRange,
   positionIn,
   problemKeys,
   tagOf,
@@ -60,7 +63,9 @@ type DesignOverlayProps = {
   imagesZpl: string | undefined;
   selection: Selection;
   hover: Hover;
-  problems: readonly { from: number }[];
+  problems: readonly Problem[];
+  /** Where the editor's cursor is, if the person put it there, to open the popover on its option */
+  cursorAt?: number;
   /** The unit the readout shows positions in, besides dots */
   unit: Unit;
   onSelect: (selection: Selection) => void;
@@ -73,6 +78,8 @@ type DesignOverlayProps = {
   onSelectAt: (offset: number) => void;
   /** Empty space was right-clicked */
   onPick: (cursor: Cursor) => void;
+  /** Select a range of the ZPL in the editor, like a line */
+  onReveal: (from: number, to: number) => void;
   onUndo: () => void;
   onRedo: () => void;
 };
@@ -210,6 +217,7 @@ export default function DesignOverlay({
   selection,
   hover,
   problems,
+  cursorAt,
   unit,
   onSelect,
   onHover,
@@ -217,6 +225,7 @@ export default function DesignOverlay({
   onDrag,
   onSelectAt,
   onPick,
+  onReveal,
   onUndo,
   onRedo,
 }: DesignOverlayProps) {
@@ -482,16 +491,18 @@ export default function DesignOverlay({
       else onUndo();
       return;
     }
-    const result = keyEdit(design, selection, {
-      key: event.key,
-      shift: event.shiftKey,
-      mod,
-    });
-    if (!result) return;
-    event.preventDefault();
+    const result = runKey({ key: event.key, shift: event.shiftKey, mod });
+    if (result) event.preventDefault();
+  };
+
+  /** A designer key, from the keyboard or the popover's buttons; whether it did anything */
+  const runKey = (key: { key: string; shift: boolean; mod: boolean }) => {
+    const result = keyEdit(design, selection, key);
+    if (!result) return false;
     if (result.edit) apply(result.edit);
     if (result.selection) onSelect(result.selection);
     if (result.selectAt !== undefined) onSelectAt(result.selectAt);
+    return true;
   };
 
   const contextMenu = (event: MouseEvent<HTMLDivElement>) => {
@@ -789,6 +800,38 @@ export default function DesignOverlay({
         })
       : [];
 
+  // The options of a single selected field, beside the label, out of the way of a drag
+  const only =
+    single && !shown
+      ? fieldsOn(selection.label).find((f) => f.key === selection.keys[0])
+      : undefined;
+  const popover =
+    only && boxes[selection.label]?.width ? (
+      <Popover
+        design={design}
+        field={only}
+        label={selection.label}
+        problems={problems}
+        cursorAt={cursorAt}
+        unit={unit}
+        top={Math.max(0, outline(selection.label, only.bounds).y - 8)}
+        apply={apply}
+        onReveal={(line) => {
+          const offset = design.zpl
+            .split("\n")
+            .slice(0, line - 1)
+            .reduce((total, text) => total + text.length + 1, 0);
+          const { from, to } = lineRange(design.zpl, offset);
+          onReveal(from, to);
+        }}
+        onDuplicate={() => runKey({ key: "d", shift: false, mod: true })}
+        onDelete={() => runKey({ key: "Delete", shift: false, mod: false })}
+        onLeave={() => root.current?.focus({ preventScroll: true })}
+        onUndo={onUndo}
+        onRedo={onRedo}
+      />
+    ) : undefined;
+
   return (
     <div
       ref={root}
@@ -818,6 +861,7 @@ export default function DesignOverlay({
       {marquee}
       {readout}
       {bar}
+      {popover}
     </div>
   );
 }
