@@ -230,7 +230,11 @@ export default function Viewer() {
       ? `${selection.label}:${selection.keys[0]}`
       : undefined;
   const view = useBenchView();
-  const [tool, setTool] = useState<NewField>();
+  const [addRequest, setAddRequest] = useState<{
+    kind: NewField;
+    id: number;
+  }>();
+  const requests = useRef(0);
   const popoverOpen = selectedKey !== undefined && closedFor !== selectedKey;
   useEffect(() => {
     if (closedFor !== selectedKey) setClosedFor(undefined);
@@ -841,8 +845,7 @@ export default function Viewer() {
                     // redesign drops it
                     selectAt.current = { offset, zpl: latest.current };
                   }}
-                  tool={tool}
-                  onTool={setTool}
+                  addRequest={addRequest}
                   onNotice={setNotice}
                   onReveal={(from, to) => editor.current?.select(from, to)}
                   onUndo={() => editor.current?.undo()}
@@ -878,12 +881,20 @@ export default function Viewer() {
                 }}
               />
             </Bench>
-            <AddTools tool={tool} onTool={setTool} />
-            <ZoomControls
-              zoom={view.zoom}
-              zoomTo={view.zoomTo}
-              fit={view.fit}
-            />
+            <div className="bench-tools-anchor">
+              <div className="bench-tools">
+                <ZoomControls
+                  zoom={view.zoom}
+                  zoomTo={view.zoomTo}
+                  fit={view.fit}
+                />
+                <AddTools
+                  onAdd={(kind) =>
+                    setAddRequest({ kind, id: ++requests.current })
+                  }
+                />
+              </div>
+            </div>
           </div>
         </section>
       </div>
