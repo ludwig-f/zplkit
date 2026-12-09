@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import type { NewField } from "./fields-edit";
 
 const TOOLS: { kind: NewField; label: string }[] = [
@@ -11,34 +10,23 @@ const TOOLS: { kind: NewField; label: string }[] = [
 ];
 
 /**
- * Pick what to add, then click the label to put it there. Escape or picking
- * the same tool again puts it down.
+ * Buttons that add a field in the middle of what's in view; it's selected
+ * and its options open, ready to be dragged into place.
  */
 export default function AddTools({
-  tool,
-  onTool,
+  onAdd,
 }: {
-  tool: NewField | undefined;
-  onTool: (tool: NewField | undefined) => void;
+  onAdd: (kind: NewField) => void;
 }) {
-  useEffect(() => {
-    if (!tool) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onTool(undefined);
-    };
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
-  }, [tool, onTool]);
-
   return (
     <div className="add-tools" role="group" aria-label="Add a field">
+      <span className="caption">Add</span>
       {TOOLS.map(({ kind, label }) => (
         <button
           key={kind}
           type="button"
-          aria-pressed={tool === kind}
-          title={tool === kind ? "Click the label to place it" : `Add ${label}`}
-          onClick={() => onTool(tool === kind ? undefined : kind)}
+          title={`Add ${label.toLowerCase()} to the label`}
+          onClick={() => onAdd(kind)}
         >
           {label}
         </button>

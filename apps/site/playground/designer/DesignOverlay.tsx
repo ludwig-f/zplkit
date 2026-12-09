@@ -90,10 +90,8 @@ type DesignOverlayProps = {
   onDrag: (dragging: boolean) => void;
   /** Select the field at a text offset once the edit is in, e.g. a duplicate */
   onSelectAt: (offset: number) => void;
-  /** What a click on a label adds, while a tool is picked */
-  tool: NewField | undefined;
-  /** Pick or put down the tool */
-  onTool: (tool: NewField | undefined) => void;
+  /** A field to add in the middle of what's in view; each request has its own id */
+  addRequest: { kind: NewField; id: number } | undefined;
   /** Say why something didn't happen */
   onNotice: (text: string) => void;
   /** Select a range of the ZPL in the editor, like a line */
@@ -248,8 +246,7 @@ export default function DesignOverlay({
   apply,
   onDrag,
   onSelectAt,
-  tool,
-  onTool,
+  addRequest,
   onNotice,
   onReveal,
   onUndo,
@@ -320,19 +317,35 @@ export default function DesignOverlay({
       ? fieldsOn(label).filter((f) => selection.keys.includes(f.key))
       : [];
 
-  /** A press with a tool picked: add that field where it was pressed */
-  const addAtPress = (event: PointerEvent<HTMLDivElement>) => {
-    const found = locate(event);
-    if (!tool || !found) return;
-    event.preventDefault();
-    const { label, at } = found;
+  // A field to add, in the middle of the part of the label in view
+  const added = useRef(0);
+  useEffect(() => {
+    if (!addRequest || addRequest.id === added.current) return;
+    added.current = addRequest.id;
+    const label = boxes[selection.label]?.width ? selection.label : 0;
+    const box = boxes[label];
+    const area = root.current?.closest<HTMLElement>(".bench-area");
+    if (!box?.width || !area || !root.current) return;
+    const a = area.getBoundingClientRect();
+    const r = root.current.getBoundingClientRect();
+    // The label's part that's in view, in px from the overlay's corner
+    const left = Math.max(box.left, a.left - r.left);
+    const top = Math.max(box.top, a.top - r.top);
+    const right = Math.min(box.left + box.width, a.right - r.left);
+    const bottom = Math.min(box.top + box.height, a.bottom - r.top);
+    const centre =
+      right > left && bottom > top
+        ? { x: (left + right) / 2, y: (top + bottom) / 2 }
+        : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const at = toDots(box, centre.x, centre.y);
     const { width, height } = design.labels[label];
+    // The field's corner sits half a default field up and left of the middle
     const placed = addFieldAt(
       design,
       label,
-      tool,
-      Math.min(Math.max(Math.floor(at.x), 0), width - 1),
-      Math.min(Math.max(Math.floor(at.y), 0), height - 1)
+      addRequest.kind,
+      Math.min(Math.max(Math.floor(at.x - 60), 0), width - 1),
+      Math.min(Math.max(Math.floor(at.y - 30), 0), height - 1)
     );
     if (!placed) {
       onNotice(
@@ -342,16 +355,11 @@ export default function DesignOverlay({
     }
     apply(designerEdit(placed.changes, { drag: claimDragId() }));
     onSelectAt(placed.selectAt);
-    onTool(undefined);
-  };
+  });
 
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || active.current) return;
     root.current?.focus({ preventScroll: true });
-    if (tool) {
-      addAtPress(event);
-      return;
-    }
     // A handle can stick out past the label's edge, so it goes by the selection's label
     const handle = (event.target as HTMLElement).closest<HTMLElement>(
       "[data-handle]"
@@ -986,7 +994,7 @@ export default function DesignOverlay({
         return;
       }
       // The bench's own scrollbars and zoom buttons aren't "elsewhere"
-      if ((event.target as Element).closest(".zoom-controls")) return;
+      if ((event.target as Element).closest(".bench-tools")) return;
       const box = area.getBoundingClientRect();
       if (
         event.clientX >= box.left + area.clientWidth ||
@@ -1008,7 +1016,6 @@ export default function DesignOverlay({
       role="application"
       aria-label={describeSelection(design, selection)}
       data-hovering={hover ? "" : undefined}
-      data-tool={tool}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={pointerUp}

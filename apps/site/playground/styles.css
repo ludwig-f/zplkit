@@ -758,26 +758,44 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  /* The bench fills the pane, so the tools row below it sits at the bottom */
+  display: flex;
+  flex-direction: column;
+}
+
+.playground .bench-area > .bench {
+  flex: 1 0 auto;
 }
 
 .playground .bench {
   padding: 24px 20px 40px;
 }
 
-/* Zoom buttons that stay in the pane's corner as it scrolls */
-.playground .zoom-controls-anchor {
+/*
+ * The bench's tools: zoom, and what to add. One row in the pane's bottom left
+ * corner that stays there as the pane scrolls: the pane is a column that the
+ * bench fills, so the row's natural place is the bottom, and it sticks there.
+ */
+.playground .bench-tools-anchor {
   position: sticky;
   bottom: 0;
   left: 0;
   z-index: 6;
+  flex: none;
   height: 0;
   pointer-events: none;
 }
 
-.playground .zoom-controls {
+.playground .bench-tools {
   position: absolute;
   bottom: 12px;
   left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.playground .bench-tools [role="group"] {
   display: flex;
   overflow: hidden;
   border: 1px solid var(--zk-rule-strong);
@@ -787,10 +805,10 @@
   pointer-events: auto;
 }
 
-.playground .zoom-controls button {
+.playground .bench-tools button {
   min-width: 30px;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 0;
   background: none;
   color: var(--zk-ink);
@@ -798,68 +816,31 @@
   cursor: pointer;
 }
 
-.playground .zoom-controls button + button {
+.playground .bench-tools button + button {
   border-left: 1px solid var(--zk-rule);
 }
 
-.playground .zoom-controls button:hover:not(:disabled) {
+.playground .bench-tools button:hover:not(:disabled) {
   background: var(--zk-surface);
 }
 
-.playground .zoom-controls button:disabled {
+.playground .bench-tools button:disabled {
   color: var(--zk-muted);
   cursor: default;
 }
 
-.playground .zoom-controls .fit {
+.playground .bench-tools .fit {
   min-width: 52px;
   font-variant-numeric: tabular-nums;
 }
 
-/* What to add, beside the zoom buttons; the label is clicked to place it */
-.playground .add-tools {
-  position: sticky;
-  bottom: 12px;
-  left: 150px;
-  z-index: 6;
+.playground .bench-tools .caption {
   display: flex;
-  width: fit-content;
-  height: 0;
-  overflow: visible;
-}
-
-.playground .add-tools button {
-  position: relative;
-  top: -28px;
-  height: 28px;
+  align-items: center;
   padding: 0 10px;
-  border: 1px solid var(--zk-rule-strong);
-  background: var(--zk-raised);
-  color: var(--zk-ink);
-  font: 500 13px/1 var(--font-sans);
-  cursor: pointer;
-}
-
-.playground .add-tools button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-
-.playground .add-tools button:last-child {
-  border-radius: 0 6px 6px 0;
-}
-
-.playground .add-tools button + button {
-  border-left: 0;
-}
-
-.playground .add-tools button:hover {
   background: var(--zk-surface);
-}
-
-.playground .add-tools button[aria-pressed="true"] {
-  border-color: var(--zk-view);
-  background: var(--zk-view);
-  color: #fff;
+  color: var(--zk-muted);
+  font: 500 12px/1 var(--font-sans);
 }
 
 @media (max-width: 860px) {
@@ -1005,7 +986,7 @@
     padding-bottom: 55dvh;
   }
 
-  .playground .bench-area.sheet-open .zoom-controls-anchor {
+  .playground .bench-area.sheet-open .bench-tools-anchor {
     display: none;
   }
 }

@@ -93,7 +93,7 @@ const useBenchView = () => {
 
     const down = (event: PointerEvent) => {
       const target = event.target as Element;
-      if (target.closest(".popover, .zoom-controls")) return;
+      if (target.closest(".popover, .bench-tools")) return;
       const bounds = element.getBoundingClientRect();
       // The pane's own scrollbars scroll themselves
       if (
@@ -187,36 +187,34 @@ const ZoomControls = ({
   zoomTo: (zoom: number) => void;
   fit: () => void;
 }) => (
-  <div className="zoom-controls-anchor">
-    <div className="zoom-controls" role="group" aria-label="Zoom">
-      <button
-        type="button"
-        aria-label="Zoom out"
-        title="Zoom out (Ctrl/Cmd and scroll)"
-        disabled={zoom <= MIN_ZOOM}
-        onClick={() => zoomTo(zoom / 1.25)}
-      >
-        −
-      </button>
-      <button
-        type="button"
-        className="fit"
-        title="Fit to the pane"
-        disabled={zoom === 1}
-        onClick={fit}
-      >
-        {Math.round(zoom * 100)}%
-      </button>
-      <button
-        type="button"
-        aria-label="Zoom in"
-        title="Zoom in (Ctrl/Cmd and scroll)"
-        disabled={zoom >= MAX_ZOOM}
-        onClick={() => zoomTo(zoom * 1.25)}
-      >
-        +
-      </button>
-    </div>
+  <div className="zoom-controls" role="group" aria-label="Zoom">
+    <button
+      type="button"
+      aria-label="Zoom out"
+      title="Zoom out (Ctrl/Cmd and scroll)"
+      disabled={zoom <= MIN_ZOOM}
+      onClick={() => zoomTo(zoom / 1.25)}
+    >
+      −
+    </button>
+    <button
+      type="button"
+      className="fit"
+      title="Fit to the pane"
+      disabled={zoom === 1}
+      onClick={fit}
+    >
+      {Math.round(zoom * 100)}%
+    </button>
+    <button
+      type="button"
+      aria-label="Zoom in"
+      title="Zoom in (Ctrl/Cmd and scroll)"
+      disabled={zoom >= MAX_ZOOM}
+      onClick={() => zoomTo(zoom * 1.25)}
+    >
+      +
+    </button>
   </div>
 );
 
