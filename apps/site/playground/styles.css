@@ -816,6 +816,58 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What to add, beside the zoom buttons; the label is clicked to place it */
+.playground .add-tools {
+  position: sticky;
+  bottom: 12px;
+  left: 150px;
+  z-index: 6;
+  display: flex;
+  width: fit-content;
+  height: 0;
+  overflow: visible;
+}
+
+.playground .add-tools button {
+  position: relative;
+  top: -28px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--zk-rule-strong);
+  background: var(--zk-raised);
+  color: var(--zk-ink);
+  font: 500 13px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.playground .add-tools button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.playground .add-tools button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.playground .add-tools button + button {
+  border-left: 0;
+}
+
+.playground .add-tools button:hover {
+  background: var(--zk-surface);
+}
+
+.playground .add-tools button[aria-pressed="true"] {
+  border-color: var(--zk-view);
+  background: var(--zk-view);
+  color: #fff;
+}
+
+@media (max-width: 860px) {
+  .playground .add-tools {
+    display: none;
+  }
+}
+
 /* Space or the middle button pans; the cursor says so */
 .playground .bench-area[data-pan] {
   cursor: grab;

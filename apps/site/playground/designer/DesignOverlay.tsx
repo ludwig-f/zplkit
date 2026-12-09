@@ -12,12 +12,18 @@ import type { TransactionSpec } from "@codemirror/state";
 import type { Rect } from "@zplkit/render/internal";
 import "./overlay.css";
 import type { Problem } from "../analyze";
-import type { Cursor } from "../Bench";
 import type { Unit } from "../settings";
 import { formatSize } from "../units";
 import type { Edge } from "./align";
-import { startDrag, type Drag, type DragKind, type Handle } from "./drag";
+import {
+  claimDragId,
+  startDrag,
+  type Drag,
+  type DragKind,
+  type Handle,
+} from "./drag";
 import { fieldAt, type Design } from "./fields";
+import { addFieldAt, type NewField } from "./fields-edit";
 import {
   grow,
   labelAt,
@@ -30,6 +36,7 @@ import {
   type LabelBox,
 } from "./geometry";
 import { anchorPopover } from "./anchor";
+import { designerEdit } from "./history";
 import { alignEdit, alignedEdges, keyEdit } from "./keys";
 import Popover from "./Popover";
 import {
@@ -80,8 +87,12 @@ type DesignOverlayProps = {
   onDrag: (dragging: boolean) => void;
   /** Select the field at a text offset once the edit is in, e.g. a duplicate */
   onSelectAt: (offset: number) => void;
-  /** Empty space was right-clicked */
-  onPick: (cursor: Cursor) => void;
+  /** What a click on a label adds, while a tool is picked */
+  tool: NewField | undefined;
+  /** Pick or put down the tool */
+  onTool: (tool: NewField | undefined) => void;
+  /** Say why something didn't happen */
+  onNotice: (text: string) => void;
   /** Select a range of the ZPL in the editor, like a line */
   onReveal: (from: number, to: number) => void;
   onUndo: () => void;
@@ -233,7 +244,9 @@ export default function DesignOverlay({
   apply,
   onDrag,
   onSelectAt,
-  onPick,
+  tool,
+  onTool,
+  onNotice,
   onReveal,
   onUndo,
   onRedo,
@@ -303,9 +316,38 @@ export default function DesignOverlay({
       ? fieldsOn(label).filter((f) => selection.keys.includes(f.key))
       : [];
 
+  /** A press with a tool picked: add that field where it was pressed */
+  const addAtPress = (event: PointerEvent<HTMLDivElement>) => {
+    const found = locate(event);
+    if (!tool || !found) return;
+    event.preventDefault();
+    const { label, at } = found;
+    const { width, height } = design.labels[label];
+    const placed = addFieldAt(
+      design,
+      label,
+      tool,
+      Math.min(Math.max(Math.floor(at.x), 0), width - 1),
+      Math.min(Math.max(Math.floor(at.y), 0), height - 1)
+    );
+    if (!placed) {
+      onNotice(
+        "Can't add a field here: this label changes the command prefix, is shifted or mirrored, or has no ^XZ."
+      );
+      return;
+    }
+    apply(designerEdit(placed.changes, { drag: claimDragId() }));
+    onSelectAt(placed.selectAt);
+    onTool(undefined);
+  };
+
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || active.current) return;
     root.current?.focus({ preventScroll: true });
+    if (tool) {
+      addAtPress(event);
+      return;
+    }
     // A handle can stick out past the label's edge, so it goes by the selection's label
     const handle = (event.target as HTMLElement).closest<HTMLElement>(
       "[data-handle]"
@@ -517,23 +559,9 @@ export default function DesignOverlay({
     return true;
   };
 
+  // Right-click is the browser's menu, except in the middle of a drag
   const contextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // No menu in the middle of a drag
-    if (active.current) {
-      event.preventDefault();
-      return;
-    }
-    const found = locate(event);
-    if (!found) return;
-    const { label, at } = found;
-    if (fieldAt(design.labels[label], at.x, at.y)) return;
-    event.preventDefault();
-    const { width, height } = design.labels[label];
-    onPick({
-      x: Math.min(Math.max(Math.floor(at.x), 0), width - 1),
-      y: Math.min(Math.max(Math.floor(at.y), 0), height - 1),
-      label,
-    });
+    if (active.current) event.preventDefault();
   };
 
   const dragging = Boolean(shown && shown.box === undefined);
@@ -936,6 +964,7 @@ export default function DesignOverlay({
       role="application"
       aria-label={describeSelection(design, selection)}
       data-hovering={hover ? "" : undefined}
+      data-tool={tool}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={pointerUp}

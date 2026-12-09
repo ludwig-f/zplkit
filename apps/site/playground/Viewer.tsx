@@ -20,6 +20,8 @@ import { convert } from "@zplkit/core/convert";
 import type { ConvertOptions } from "@zplkit/core/convert";
 import Bench from "./Bench";
 import { useBenchView, ZoomControls } from "./bench-view";
+import AddTools from "./designer/AddTools";
+import type { NewField } from "./designer/fields-edit";
 import { useFonts } from "./fonts";
 import CodePanel from "./CodePanel";
 import examples from "./examples";
@@ -179,13 +181,6 @@ function NumberField({
   );
 }
 
-/** The last label home (^LH) in the ZPL, which ^FO positions are relative to */
-const labelHome = (zpl: string) => {
-  const matches = [...zpl.matchAll(/\^LH(\d+),(\d+)/g)];
-  const last = matches[matches.length - 1];
-  return last ? { x: Number(last[1]), y: Number(last[2]) } : { x: 0, y: 0 };
-};
-
 /** Why the label wouldn't print at all, if it wouldn't */
 const blockingReason = (problems: Problem[]) => {
   const rules = new Set(problems.map((problem) => problem.rule));
@@ -235,6 +230,7 @@ export default function Viewer() {
       ? `${selection.label}:${selection.keys[0]}`
       : undefined;
   const view = useBenchView();
+  const [tool, setTool] = useState<NewField>();
   const popoverOpen = selectedKey !== undefined && closedFor !== selectedKey;
   useEffect(() => {
     if (closedFor !== selectedKey) setClosedFor(undefined);
@@ -537,23 +533,6 @@ export default function Viewer() {
     }
   };
 
-  /** The ^FO that puts a field at a position, from the label home */
-  const originAt = ({ x, y }: Cursor) => {
-    const home = labelHome(zpl);
-    return `^FO${Math.max(x - home.x, 0)},${Math.max(y - home.y, 0)}`;
-  };
-
-  /** Copy a clicked position as the ^FO that puts a field there */
-  const pick = async (cursor: Cursor) => {
-    const origin = originAt(cursor);
-    try {
-      await navigator.clipboard.writeText(origin);
-      setNotice(`Copied ${origin}`);
-    } catch {
-      setNotice(origin);
-    }
-  };
-
   /** One field or setting per line; undo brings the old text back */
   const formatZpl = () => {
     const formatted = format(zpl);
@@ -802,12 +781,6 @@ export default function Viewer() {
                   x {formatDots(cursor.x, unit, dpmm)}, y{" "}
                   {formatDots(cursor.y, unit, dpmm)} {unit}
                 </span>
-                {/* Right-click on a field is the browser's menu */}
-                {!hover && (
-                  <span className="hint">
-                    Right-click for {originAt(cursor)}
-                  </span>
-                )}
               </>
             ) : (
               <span>
@@ -865,7 +838,9 @@ export default function Viewer() {
                     // redesign drops it
                     selectAt.current = { offset, zpl: latest.current };
                   }}
-                  onPick={pick}
+                  tool={tool}
+                  onTool={setTool}
+                  onNotice={setNotice}
                   onReveal={(from, to) => editor.current?.select(from, to)}
                   onUndo={() => editor.current?.undo()}
                   onRedo={() => editor.current?.redo()}
@@ -900,6 +875,7 @@ export default function Viewer() {
                 }}
               />
             </Bench>
+            <AddTools tool={tool} onTool={setTool} />
             <ZoomControls
               zoom={view.zoom}
               zoomTo={view.zoomTo}
