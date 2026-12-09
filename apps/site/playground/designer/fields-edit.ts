@@ -109,16 +109,36 @@ const rangeOf = (
   };
 };
 
-/** Where a label's ^XZ is, and how many dots one of its ^MU units is there */
+/**
+ * Where a label's ^XZ is, how many dots one of its ^MU units is there, and
+ * the label home (^LH) in dots, which positions are written from. Labels
+ * where a position on the picture isn't the one to print (shifted by ^LS or
+ * ^LT, mirrored, inverted) are `unplaceable`: a field would print elsewhere.
+ */
 const endOf = (design: Design, label: number) => {
-  const start = design.labels[label]?.start;
+  const first = design.labels[label];
+  const start = first?.start;
   if (start === undefined) return undefined;
   const index = design.commands.findIndex(
     (command, i) => i > start && command.type === "EndFormat"
   );
   const at = design.commands[index]?.span?.start;
   if (at === undefined) return undefined;
-  return { start: at, perUnit: dotsPerUnit(design)[index] };
+  const perUnit = dotsPerUnit(design);
+  const home = { x: 0, y: 0 };
+  let unplaceable = Boolean(first.mirrored || first.inverted);
+  for (let i = start + 1; i < index; i++) {
+    const command = design.commands[i];
+    if (command.type === "LabelHome") {
+      home.x = command.x * perUnit[i];
+      home.y = command.y * perUnit[i];
+    } else if (command.type === "LabelShift" || command.type === "LabelTop") {
+      const amount =
+        command.type === "LabelShift" ? command.shift : command.offset;
+      if (amount) unplaceable = true;
+    }
+  }
+  return { start: at, perUnit: perUnit[index], home, unplaceable };
 };
 
 /** Put ZPL on its own line before a label's ^XZ, or right before it */
@@ -136,12 +156,12 @@ const addField = (
   y: number
 ): TextChange[] => {
   const end = endOf(design, label);
-  if (!end || changesDelimiter(design.zpl)) return [];
-  const { perUnit } = end;
+  if (!end || end.unplaceable || changesDelimiter(design.zpl)) return [];
+  const { perUnit, home } = end;
   const prefix = design.zpl.charAt(end.start);
   const zpl = templates[kind](
-    Math.max(0, inUnits(x, perUnit)),
-    Math.max(0, inUnits(y, perUnit)),
+    Math.max(0, inUnits(x - home.x, perUnit)),
+    Math.max(0, inUnits(y - home.y, perUnit)),
     (dots) => inUnits(dots, perUnit)
   ).replaceAll("^", prefix);
   return [insertBeforeEnd(design, end.start, zpl)];
@@ -161,7 +181,7 @@ const pasteField = (
   y: number
 ): TextChange[] => {
   const end = endOf(design, label);
-  if (!end || changesDelimiter(design.zpl)) return [];
+  if (!end || end.unplaceable || changesDelimiter(design.zpl)) return [];
   if (design.zpl.charAt(end.start) !== "^") return [];
   let pasted = zpl.trim();
   // Whole labels, and changed prefixes or delimiters, reach past the field
@@ -176,8 +196,8 @@ const pasteField = (
       return [];
     }
     const { from, to, insert } = editParameters(pasted, origin, {
-      0: Math.max(0, inUnits(x, end.perUnit)),
-      1: Math.max(0, inUnits(y, end.perUnit)),
+      0: Math.max(0, inUnits(x - end.home.x, end.perUnit)),
+      1: Math.max(0, inUnits(y - end.home.y, end.perUnit)),
     });
     pasted = pasted.slice(0, from) + insert + pasted.slice(to);
   } catch {

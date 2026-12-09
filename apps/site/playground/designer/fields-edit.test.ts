@@ -294,3 +294,69 @@ describe("pasteFieldAt", () => {
     expect(pasteFieldAt(design, 0, "^FDhi^FS", 10, 10)).toBeUndefined();
   });
 });
+
+/** Where the renderer draws the field a placement made, which should be the point asked for */
+const drawnAt = (
+  zpl: string,
+  placed: { changes: TextChange[]; selectAt: number } | undefined
+) => {
+  const next = apply(zpl, placed!.changes);
+  const design = designFor(next, options);
+  const fields = design.labels.flatMap((l) => l.fields);
+  const field = fields.find(
+    (f) => design.commands[f.commands[0]].span?.start === placed!.selectAt
+  );
+  return field && { x: field.bounds.x, y: field.bounds.y };
+};
+
+describe("added and pasted fields land where they were put", () => {
+  test("on a label with a ^LH", () => {
+    const zpl = "^XA^LH30,20^FO0,0^GB8,8,1^FS^XZ";
+    const design = designFor(zpl, options);
+    expect(drawnAt(zpl, addFieldAt(design, 0, "box", 80, 80))).toEqual({
+      x: 80,
+      y: 80,
+    });
+    expect(
+      drawnAt(zpl, pasteFieldAt(design, 0, "^FO0,0^GB8,8,1^FS", 80, 80))
+    ).toEqual({ x: 80, y: 80 });
+  });
+
+  test("on a label with a ^LH written in millimeters", () => {
+    const zpl = "^XA^MUM^LH2,1^FO0,0^GB1,1,1^FS^XZ";
+    const design = designFor(zpl, options);
+    expect(drawnAt(zpl, addFieldAt(design, 0, "box", 80, 80))).toEqual({
+      x: 80,
+      y: 80,
+    });
+  });
+
+  test("a ^LH on the first label doesn't move the second", () => {
+    const zpl = "^XA^LH30,20^FO0,0^GB8,8,1^FS^XZ^XA^FO0,0^GB8,8,1^FS^XZ";
+    const design = designFor(zpl, options);
+    expect(drawnAt(zpl, addFieldAt(design, 1, "box", 80, 80))).toEqual({
+      x: 80,
+      y: 80,
+    });
+  });
+
+  test("a field is never placed left of or above ^LH", () => {
+    const zpl = "^XA^LH30,20^XZ";
+    const design = designFor(zpl, options);
+    const placed = addFieldAt(design, 0, "box", 5, 5);
+    expect(apply(zpl, placed!.changes)).toContain("^FO0,0^GB");
+  });
+
+  test("is refused where the printed position isn't the clicked one", () => {
+    for (const zpl of [
+      "^XA^LS40^XZ",
+      "^XA^LT20^XZ",
+      "^XA^PMY^XZ",
+      "^XA^POI^XZ",
+    ]) {
+      const design = designFor(zpl, options);
+      expect(addFieldAt(design, 0, "text", 80, 80)).toBeUndefined();
+      expect(pasteFieldAt(design, 0, "^FO0,0^FDHi^FS", 80, 80)).toBeUndefined();
+    }
+  });
+});
