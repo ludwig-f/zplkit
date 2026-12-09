@@ -848,6 +848,30 @@ export default function DesignOverlay({
       />
     ) : undefined;
 
+  // A press anywhere else on the bench, off the labels and the popover, closes
+  // the popover; the field stays selected. Presses on the labels are the overlay's.
+  const open = popover !== undefined;
+  const closeRef = useRef(onClosePopover);
+  closeRef.current = onClosePopover;
+  useEffect(() => {
+    const area = root.current?.closest<HTMLElement>(".bench-area");
+    if (!open || !area) return;
+    const press = (event: globalThis.PointerEvent) => {
+      if (root.current?.contains(event.target as Node)) return;
+      // The scrollbar is the bench's own
+      const box = area.getBoundingClientRect();
+      if (
+        event.clientX >= box.left + area.clientWidth ||
+        event.clientY >= box.top + area.clientHeight
+      ) {
+        return;
+      }
+      closeRef.current();
+    };
+    area.addEventListener("pointerdown", press);
+    return () => area.removeEventListener("pointerdown", press);
+  }, [open]);
+
   return (
     <div
       ref={root}
