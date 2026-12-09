@@ -89,6 +89,19 @@ describe("panelOf text", () => {
     expect(option(zpl, "width")?.value).toBe(30);
   });
 
+  test("a bitmap font with only a height is as wide as the printer draws it", () => {
+    // Font A is 9 by 5 dots a cell: 30 high is 3 times, so 15 wide
+    const zpl = "^XA^FO10,10^AAN,30^FDHi^FS^XZ";
+    expect(option(zpl, "width")?.value).toBe(15);
+    const cf = "^XA^CFA,30^FO10,10^FDHi^FS^XZ";
+    expect(option(cf, "width")?.value).toBe(15);
+    // Only a width: the height follows the same magnification
+    expect(
+      option("^XA^AAN,,10^FDHi^FS^XZ".replace("^AAN", "^FO10,10^AAN"), "height")
+        ?.value
+    ).toBe(18);
+  });
+
   test("^CF from an earlier label doesn't carry over", () => {
     const zpl = "^XA^CF0,40^FO1,1^FDa^FS^XZ^XA^FO1,1^FDb^FS^XZ";
     expect(option(zpl, "height", 1)?.value).toBe(9);
