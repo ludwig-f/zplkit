@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.3.0](https://github.com/ludwig-f/zplkit/compare/v2.2.0...v2.3.0) (2026-12-09)
+
+
+### Features
+
+* **core:** internal editParameters rewrites a command in place ([0e6c43d](https://github.com/ludwig-f/zplkit/commit/0e6c43d6b683e915a08d7f255399e54fad0b5599))
+
+
+### Bug Fixes
+
+* **core:** editParameters keeps the spaces around changed parameters ([7e14af1](https://github.com/ludwig-f/zplkit/commit/7e14af1652589660ec34f15ffe70dd6fb56d60ca))
+* **core:** editParameters reads a changed delimiter through line breaks ([d79292e](https://github.com/ludwig-f/zplkit/commit/d79292e20ab939d1614a3f837f4c644f8ab0213b))
+* **core:** editParameters spots a ^CD written under a changed prefix ([dcc43df](https://github.com/ludwig-f/zplkit/commit/dcc43df04762831c0119933370f98c27b23d7ec6))
+* **core:** lint checks field positions written with ^MU ([bf6dbc9](https://github.com/ludwig-f/zplkit/commit/bf6dbc9416348e1d47c1470241c176c51bed82f6)), closes [#27](https://github.com/ludwig-f/zplkit/issues/27)
+* **core:** share the ^CD check with the designer ([8d453b0](https://github.com/ludwig-f/zplkit/commit/8d453b0716bc793983c07bad1ffe9d2adf1ea924))
+
 ## [2.2.0](https://github.com/ludwig-f/zplkit/compare/v2.1.0...v2.2.0) (2026-10-28)
 
 

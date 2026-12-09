@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/ludwig-f/zplkit/compare/mcp-v0.2.2...mcp-v0.2.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **core:** lint checks field positions written with ^MU ([bf6dbc9](https://github.com/ludwig-f/zplkit/commit/bf6dbc9416348e1d47c1470241c176c51bed82f6)), closes [#27](https://github.com/ludwig-f/zplkit/issues/27)
+
 ## [0.2.2](https://github.com/ludwig-f/zplkit/compare/mcp-v0.2.1...mcp-v0.2.2) (2026-10-28)
 
 

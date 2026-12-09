@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/ludwig-f/zplkit/compare/render-v0.2.1...render-v0.3.0) (2026-12-09)
+
+
+### Features
+
+* **render:** designer labels know where their ^XA is ([adb0871](https://github.com/ludwig-f/zplkit/commit/adb08714366fa6787ef7be32f34b287969c48b44))
+* **render:** internal design layout with field bounds ([09043d3](https://github.com/ludwig-f/zplkit/commit/09043d338b5e7017b41a715a938699e55d8df1fc))
+
+
+### Bug Fixes
+
+* **render:** designer measures each field only where it drew ([566ff85](https://github.com/ludwig-f/zplkit/commit/566ff85cc00252ad55ede0ee08697481f0a9d25d))
+
 ## [0.2.1](https://github.com/ludwig-f/zplkit/compare/render-v0.2.0...render-v0.2.1) (2026-10-28)
 
 
