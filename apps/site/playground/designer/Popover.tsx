@@ -33,6 +33,8 @@ type PopoverProps = {
   onDelete: () => void;
   /** Escape in a control: back to the canvas */
   onLeave: () => void;
+  /** The close button: hide the popover, keeping the field selected */
+  onClose: () => void;
   onUndo: () => void;
   onRedo: () => void;
 };
@@ -74,6 +76,7 @@ export default function Popover({
   onDuplicate,
   onDelete,
   onLeave,
+  onClose,
   onUndo,
   onRedo,
 }: PopoverProps) {
@@ -239,6 +242,15 @@ export default function Popover({
           onClick={() => onReveal(panel.line)}
         >
           L{panel.line}
+        </button>
+        <button
+          type="button"
+          className="close"
+          aria-label="Close options"
+          title="Close"
+          onClick={onClose}
+        >
+          ×
         </button>
       </header>
       {panel.notices.map((notice, i) => (

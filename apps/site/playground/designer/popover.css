@@ -326,3 +326,21 @@
   color: var(--zk-muted);
   font: 11px var(--font-mono);
 }
+
+.designer .popover button.close {
+  width: 22px;
+  height: 22px;
+  margin: -3px -6px -3px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--zk-muted);
+  font: 400 18px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.designer .popover button.close:hover {
+  background: var(--zk-surface);
+  color: var(--zk-ink);
+}

@@ -225,8 +225,18 @@ export default function Viewer() {
   const [hover, setHover] = useState<Hover>();
   /** Where the cursor is in the editor, if the person put it there, for the popover to open on */
   const [cursorAt, setCursorAt] = useState<number>();
+  /** The field whose popover the person closed, as "label:key"; it opens again for the next one */
+  const [closedFor, setClosedFor] = useState<string>();
   /** The ZPL from before a drag, which the preview shows until it ends */
   const [frozen, setFrozen] = useState<string>();
+  const selectedKey =
+    selection.keys.length === 1
+      ? `${selection.label}:${selection.keys[0]}`
+      : undefined;
+  const popoverOpen = selectedKey !== undefined && closedFor !== selectedKey;
+  useEffect(() => {
+    if (closedFor !== selectedKey) setClosedFor(undefined);
+  }, [closedFor, selectedKey]);
   const { zpl, width, height, dpmm } = state;
   const previewZpl = frozen ?? zpl;
   /** The latest text, ahead of state while a drag edits */
@@ -811,9 +821,7 @@ export default function Viewer() {
           )}
           <div
             className={`bench-area${blocked ? " dimmed" : ""}${
-              selection.keys.length === 1 && frozen === undefined
-                ? " with-popover"
-                : ""
+              popoverOpen && frozen === undefined ? " with-popover" : ""
             }`}
           >
             <Bench
@@ -837,6 +845,8 @@ export default function Viewer() {
                   hover={hover}
                   problems={problems}
                   cursorAt={cursorAt}
+                  popoverOpen={popoverOpen}
+                  onClosePopover={() => setClosedFor(selectedKey)}
                   unit={unit}
                   onSelect={(next) => {
                     setCursorAt(undefined);

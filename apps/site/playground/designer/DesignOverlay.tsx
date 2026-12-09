@@ -66,6 +66,9 @@ type DesignOverlayProps = {
   problems: readonly Problem[];
   /** Where the editor's cursor is, if the person put it there, to open the popover on its option */
   cursorAt?: number;
+  /** Whether a single selected field shows its popover; the person can close it */
+  popoverOpen: boolean;
+  onClosePopover: () => void;
   /** The unit the readout shows positions in, besides dots */
   unit: Unit;
   onSelect: (selection: Selection) => void;
@@ -218,6 +221,8 @@ export default function DesignOverlay({
   hover,
   problems,
   cursorAt,
+  popoverOpen,
+  onClosePopover,
   unit,
   onSelect,
   onHover,
@@ -806,7 +811,7 @@ export default function DesignOverlay({
       ? fieldsOn(selection.label).find((f) => f.key === selection.keys[0])
       : undefined;
   const popover =
-    only && boxes[selection.label]?.width ? (
+    only && popoverOpen && boxes[selection.label]?.width ? (
       <Popover
         design={design}
         field={only}
@@ -834,6 +839,10 @@ export default function DesignOverlay({
           root.current?.focus({ preventScroll: true });
         }}
         onLeave={() => root.current?.focus({ preventScroll: true })}
+        onClose={() => {
+          onClosePopover();
+          root.current?.focus({ preventScroll: true });
+        }}
         onUndo={onUndo}
         onRedo={onRedo}
       />
