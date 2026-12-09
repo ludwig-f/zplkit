@@ -9,7 +9,8 @@
   --bench-muted: var(--zk-muted);
 
   display: grid;
-  justify-items: center;
+  /* Safe, so a label zoomed past the pane overflows to the right, where it scrolls */
+  justify-items: safe center;
   align-content: start;
   gap: 10px;
 }

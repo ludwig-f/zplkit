@@ -19,6 +19,7 @@ import { format } from "@zplkit/core";
 import { convert } from "@zplkit/core/convert";
 import type { ConvertOptions } from "@zplkit/core/convert";
 import Bench from "./Bench";
+import { useBenchView, ZoomControls } from "./bench-view";
 import { useFonts } from "./fonts";
 import CodePanel from "./CodePanel";
 import examples from "./examples";
@@ -223,8 +224,21 @@ export default function Viewer() {
     label: 0,
   });
   const [hover, setHover] = useState<Hover>();
+  /** Where the cursor is in the editor, if the person put it there, for the popover to open on */
+  const [cursorAt, setCursorAt] = useState<number>();
+  /** The field whose popover the person closed, as "label:key"; it opens again for the next one */
+  const [closedFor, setClosedFor] = useState<string>();
   /** The ZPL from before a drag, which the preview shows until it ends */
   const [frozen, setFrozen] = useState<string>();
+  const selectedKey =
+    selection.keys.length === 1
+      ? `${selection.label}:${selection.keys[0]}`
+      : undefined;
+  const view = useBenchView();
+  const popoverOpen = selectedKey !== undefined && closedFor !== selectedKey;
+  useEffect(() => {
+    if (closedFor !== selectedKey) setClosedFor(undefined);
+  }, [closedFor, selectedKey]);
   const { zpl, width, height, dpmm } = state;
   const previewZpl = frozen ?? zpl;
   /** The latest text, ahead of state while a drag edits */
@@ -750,11 +764,12 @@ export default function Viewer() {
             value={zpl}
             problems={problems}
             onChange={changed}
-            onCursor={(offset) =>
+            onCursor={(offset) => {
+              setCursorAt(offset);
               setSelection((current) =>
                 selectAtOffset(designRef.current, offset, current)
-              )
-            }
+              );
+            }}
           />
           <div className="problems" data-open={problems.length > 0}>
             <div className="problems-header">
@@ -806,7 +821,10 @@ export default function Viewer() {
               This label would not print: {blocked}. Shown for reference.
             </p>
           )}
-          <div className={`bench-area${blocked ? " dimmed" : ""}`}>
+          <div
+            ref={view.area}
+            className={`bench-area${blocked ? " dimmed" : ""}`}
+          >
             <Bench
               widthMm={labelSize.width}
               heightMm={labelSize.height}
@@ -814,6 +832,7 @@ export default function Viewer() {
               unit={unit}
               onCursor={setCursor}
               labels={images.length}
+              zoom={view.zoom}
               quiet={selection.keys.length > 0 || frozen !== undefined}
               extent={
                 frozen === undefined ? extentOf(design, selection) : undefined
@@ -827,8 +846,14 @@ export default function Viewer() {
                   selection={selection}
                   hover={hover}
                   problems={problems}
+                  cursorAt={cursorAt}
+                  popoverOpen={popoverOpen}
+                  onClosePopover={() => setClosedFor(selectedKey)}
                   unit={unit}
-                  onSelect={setSelection}
+                  onSelect={(next) => {
+                    setCursorAt(undefined);
+                    setSelection(next);
+                  }}
                   onHover={hovered}
                   apply={(spec) => editor.current?.apply(spec)}
                   onDrag={(dragging) =>
@@ -841,6 +866,7 @@ export default function Viewer() {
                     selectAt.current = { offset, zpl: latest.current };
                   }}
                   onPick={pick}
+                  onReveal={(from, to) => editor.current?.select(from, to)}
                   onUndo={() => editor.current?.undo()}
                   onRedo={() => editor.current?.redo()}
                 />
@@ -874,6 +900,11 @@ export default function Viewer() {
                 }}
               />
             </Bench>
+            <ZoomControls
+              zoom={view.zoom}
+              zoomTo={view.zoomTo}
+              fit={view.fit}
+            />
           </div>
         </section>
       </div>

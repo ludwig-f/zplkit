@@ -45,6 +45,12 @@ type BenchProps = {
    * @defaultValue 1
    */
   labels?: number;
+  /**
+   * How much larger than the size that fits the pane the label is drawn; the
+   * pane scrolls when it's more than fits
+   * @defaultValue 1
+   */
+  zoom?: number;
   children: ReactNode;
 };
 
@@ -166,6 +172,7 @@ export default function Bench({
   quiet = false,
   extent,
   labels = 1,
+  zoom = 1,
   children,
 }: BenchProps) {
   const [hover, setHover] = useState<Hover>();
@@ -182,11 +189,15 @@ export default function Bench({
     ticksFor(longest, unit).filter((tick) => tick.at <= length + 1e-9);
   const tracking = Boolean(onCursor || onPick);
 
-  /** The label under the pointer, and where on it */
-  const locate = (event: MouseEvent<HTMLDivElement>): Hover | undefined => {
-    const origin = event.currentTarget.getBoundingClientRect();
-    const px = event.clientX - origin.left;
-    const py = event.clientY - origin.top;
+  /** The pointer's last position on screen, to find it again when the labels move under it */
+  const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
+
+  /** The label under a screen position, and where on it */
+  const locateAt = (clientX: number, clientY: number): Hover | undefined => {
+    const origin = area.current?.getBoundingClientRect();
+    if (!origin) return undefined;
+    const px = clientX - origin.left;
+    const py = clientY - origin.top;
     const label = labelAt(boxes, px, py);
     const box = label === undefined ? undefined : boxes[label];
     if (label === undefined || !box?.dotsWide || !box.dotsHigh) {
@@ -209,13 +220,49 @@ export default function Bench({
     };
   };
 
+  const locate = (event: MouseEvent<HTMLDivElement>) =>
+    locateAt(event.clientX, event.clientY);
+
   const move = (event: MouseEvent<HTMLDivElement>) => {
+    pointer.current = { x: event.clientX, y: event.clientY };
     const next = locate(event);
     setHover(next);
     onCursor?.(next && { x: next.x, y: next.y, label: next.label });
   };
 
+  // Zooming and scrolling move the labels under a pointer that stays still;
+  // the guides and ruler marks follow the pointer, not where it was last moved
+  const follow = () => {
+    const at = pointer.current;
+    if (!at) return;
+    const next = locateAt(at.x, at.y);
+    setHover((now) =>
+      now?.label === next?.label &&
+      now?.x === next?.x &&
+      now?.y === next?.y &&
+      now?.box.width === next?.box.width &&
+      now?.box.left === next?.box.left &&
+      now?.box.top === next?.box.top
+        ? now
+        : next
+    );
+    onCursor?.(next && { x: next.x, y: next.y, label: next.label });
+  };
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  useEffect(() => {
+    if (tracking) followRef.current();
+  }, [boxes, tracking]);
+  useEffect(() => {
+    const pane = area.current?.closest(".bench-area");
+    if (!tracking || !pane) return;
+    const scrolled = () => followRef.current();
+    pane.addEventListener("scroll", scrolled, { passive: true });
+    return () => pane.removeEventListener("scroll", scrolled);
+  }, [tracking]);
+
   const leave = () => {
+    pointer.current = undefined;
     setHover(undefined);
     onCursor?.(undefined);
   };
@@ -225,7 +272,10 @@ export default function Bench({
       <div
         className="liner"
         style={{
-          width: `min(100%, ${widthMm * MAX_PX_PER_MM + RULER_PX + 20}px)`,
+          width: `calc(min(100%, ${
+            widthMm * MAX_PX_PER_MM + RULER_PX + 20
+          }px) * ${zoom})`,
+          maxWidth: zoom > 1 ? "none" : undefined,
         }}
       >
         <div

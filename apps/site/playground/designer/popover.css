@@ -1,0 +1,345 @@
+/*
+ * The field popover: page chrome next to the selected field, placed in
+ * DesignOverlay to stay in view. It's not paper, so it uses the site's
+ * tokens in light and dark.
+ */
+.designer .popover {
+  --popover-width: 284px;
+
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  width: var(--popover-width);
+  overflow: auto;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--zk-rule-strong);
+  border-radius: 8px;
+  background: var(--zk-raised);
+  box-shadow: 0 6px 24px rgb(25 24 19 / 0.12);
+  color: var(--zk-ink);
+  font: 13px/1.4 var(--font-sans);
+  cursor: default;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Phones don't get the popover until the phone design (part 3) */
+@media (max-width: 860px) {
+  .designer .popover {
+    display: none;
+  }
+}
+
+.designer .popover header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.designer .popover .kind {
+  font-weight: 650;
+}
+
+.designer .popover header code {
+  color: var(--zk-muted);
+  font: 600 11.5px var(--font-mono);
+}
+
+.designer .popover header .link {
+  margin-left: auto;
+}
+
+.designer .popover button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zk-view);
+  font: 600 11.5px var(--font-mono);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.designer .popover .notice {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--zk-view-line);
+  border-radius: 6px;
+  background: var(--zk-view-soft);
+}
+
+.designer .popover .notice.problem {
+  border-color: var(--zk-warn-line);
+  background: var(--zk-warn-soft);
+  color: var(--zk-warn);
+}
+
+.designer .popover .notice strong {
+  font-size: 12px;
+}
+
+.designer .popover .notice p {
+  margin: 2px 0 0;
+  color: var(--zk-ink-2);
+  font-size: 12.5px;
+}
+
+.designer .popover .note {
+  margin: 4px 0 0;
+  color: var(--zk-muted);
+  font-size: 12px;
+}
+
+.designer .popover .note.whole {
+  margin: 0 0 10px;
+}
+
+.designer .popover .note .scope {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--zk-view-soft);
+  color: var(--zk-view);
+  font: 600 10.5px/1.6 var(--font-mono);
+}
+
+.designer .popover .options {
+  display: grid;
+  gap: 10px;
+}
+
+.designer .popover .group .hint {
+  margin: 3px 0 0;
+  color: var(--zk-muted);
+  font: 11px var(--font-mono);
+}
+
+.designer .popover .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.designer .popover .row {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.designer .popover .row-label {
+  color: var(--zk-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* The option nearest the editor's cursor */
+.designer .popover .row[data-near] .row-label {
+  color: var(--zk-view);
+}
+
+.designer .popover .row[data-near] input.text,
+.designer .popover .row[data-near] .number {
+  border-color: var(--zk-view);
+}
+
+.designer .popover input,
+.designer .popover textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--zk-rule-strong);
+  border-radius: 5px;
+  background: var(--zk-code);
+  color: var(--zk-ink);
+  font: 13px var(--font-mono);
+}
+
+.designer .popover input.text {
+  width: 100%;
+  padding: 5px 8px;
+}
+
+.designer .popover input.text.mono {
+  width: 56px;
+  text-transform: uppercase;
+}
+
+.designer .popover input:disabled,
+.designer .popover textarea[readonly] {
+  color: var(--zk-muted);
+  background: var(--zk-surface);
+}
+
+.designer .popover input:focus-visible,
+.designer .popover textarea:focus-visible,
+.designer .popover button:focus-visible {
+  outline: 2px solid var(--zk-view);
+  outline-offset: 1px;
+}
+
+.designer .popover .number {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+  border: 1px solid var(--zk-rule-strong);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--zk-code);
+}
+
+.designer .popover .number input {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 5px 2px;
+  text-align: center;
+}
+
+.designer .popover .number button {
+  border: 0;
+  background: var(--zk-surface);
+  color: var(--zk-ink);
+  font: 600 14px var(--font-sans);
+  cursor: pointer;
+}
+
+.designer .popover .number button:disabled {
+  color: var(--zk-muted);
+  cursor: default;
+}
+
+.designer .popover .choice {
+  display: flex;
+}
+
+.designer .popover .choice button {
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid var(--zk-rule-strong);
+  margin-left: -1px;
+  background: var(--zk-code);
+  color: var(--zk-ink-2);
+  font: 600 12px var(--font-sans);
+  cursor: pointer;
+}
+
+.designer .popover .choice button:first-child {
+  margin-left: 0;
+  border-radius: 5px 0 0 5px;
+}
+
+.designer .popover .choice button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+
+.designer .popover .choice button[aria-checked="true"] {
+  position: relative;
+  border-color: var(--zk-view);
+  background: var(--zk-view-soft);
+  color: var(--zk-view);
+}
+
+.designer .popover .choice button:disabled {
+  color: var(--zk-muted);
+  cursor: default;
+}
+
+.designer .popover .toggle {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid var(--zk-rule-strong);
+  border-radius: 10px;
+  background: var(--zk-surface);
+  cursor: pointer;
+}
+
+.designer .popover .toggle::after {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--zk-muted);
+  transition: transform 120ms;
+}
+
+.designer .popover .toggle[aria-checked="true"] {
+  border-color: var(--zk-view);
+  background: var(--zk-view-soft);
+}
+
+.designer .popover .toggle[aria-checked="true"]::after {
+  background: var(--zk-view);
+  transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .designer .popover .toggle::after {
+    transition: none;
+  }
+}
+
+.designer .popover .raw {
+  margin-top: 10px;
+}
+
+.designer .popover .raw textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.designer .popover footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--zk-rule);
+}
+
+.designer .popover footer button {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--zk-rule-strong);
+  border-radius: 5px;
+  background: var(--zk-code);
+  color: var(--zk-ink);
+  font: 600 12.5px var(--font-sans);
+  cursor: pointer;
+}
+
+.designer .popover footer button.danger {
+  color: var(--zk-err);
+}
+
+.designer .popover footer button:disabled {
+  color: var(--zk-muted);
+  cursor: default;
+}
+
+.designer .popover kbd {
+  margin-left: 4px;
+  color: var(--zk-muted);
+  font: 11px var(--font-mono);
+}
+
+.designer .popover button.close {
+  width: 22px;
+  height: 22px;
+  margin: -3px -6px -3px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--zk-muted);
+  font: 400 18px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.designer .popover button.close:hover {
+  background: var(--zk-surface);
+  color: var(--zk-ink);
+}

@@ -78,8 +78,23 @@ const selectAtOffset = (
   selection: Selection
 ): Selection => {
   const field = fieldAtOffset(design, offset);
-  if (!field || selection.keys.includes(field.key)) return selection;
-  const label = labelWith(design, field.key, selection.label);
+  if (!field) return selection;
+  // A field printed on several labels has its own data on each: the cursor in
+  // one label's data is on that label, and in what they share, on this one
+  const index = design.commands.findIndex(
+    ({ span }) => span && offset >= span.start && offset < span.end
+  );
+  const holding = design.labels.flatMap((l, i) =>
+    l.fields.some((f) => f.key === field.key && f.commands.includes(index))
+      ? [i]
+      : []
+  );
+  const label = holding.includes(selection.label)
+    ? selection.label
+    : holding[0] ?? labelWith(design, field.key, selection.label);
+  if (selection.keys.includes(field.key) && label === selection.label) {
+    return selection;
+  }
   return { keys: [field.key], label: label < 0 ? selection.label : label };
 };
 

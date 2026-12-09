@@ -8,6 +8,7 @@ import {
   extentOf,
   guideName,
   handlesFor,
+  lineRange,
   positionIn,
   problemKeys,
   sharing,
@@ -282,5 +283,18 @@ describe("captionSide", () => {
     expect(captionSide({ top: 100, labelTop: 0, selected: true })).toBe(
       "below"
     );
+  });
+});
+
+describe("lineRange", () => {
+  test("is the line an offset is on, without its line break", () => {
+    const zpl = "^XA\n^FO10,10^FDHi^FS\n^XZ";
+    expect(lineRange(zpl, zpl.indexOf("^FD"))).toEqual({ from: 4, to: 20 });
+    expect(lineRange(zpl, 0)).toEqual({ from: 0, to: 3 });
+    expect(lineRange(zpl, zpl.length)).toEqual({ from: 21, to: 24 });
+  });
+
+  test("covers the text when it's all on one line", () => {
+    expect(lineRange("^XA^XZ", 2)).toEqual({ from: 0, to: 6 });
   });
 });

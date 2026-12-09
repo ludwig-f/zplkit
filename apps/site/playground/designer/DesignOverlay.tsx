@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   CSSProperties,
   KeyboardEvent,
@@ -11,6 +11,7 @@ import type {
 import type { TransactionSpec } from "@codemirror/state";
 import type { Rect } from "@zplkit/render/internal";
 import "./overlay.css";
+import type { Problem } from "../analyze";
 import type { Cursor } from "../Bench";
 import type { Unit } from "../settings";
 import { formatSize } from "../units";
@@ -28,7 +29,9 @@ import {
   union,
   type LabelBox,
 } from "./geometry";
+import { anchorPopover } from "./anchor";
 import { alignEdit, alignedEdges, keyEdit } from "./keys";
+import Popover from "./Popover";
 import {
   captionOf,
   captionSide,
@@ -36,6 +39,7 @@ import {
   describeSelection,
   guideName,
   handlesFor,
+  lineRange,
   positionIn,
   problemKeys,
   tagOf,
@@ -60,7 +64,12 @@ type DesignOverlayProps = {
   imagesZpl: string | undefined;
   selection: Selection;
   hover: Hover;
-  problems: readonly { from: number }[];
+  problems: readonly Problem[];
+  /** Where the editor's cursor is, if the person put it there, to open the popover on its option */
+  cursorAt?: number;
+  /** Whether a single selected field shows its popover; the person can close it */
+  popoverOpen: boolean;
+  onClosePopover: () => void;
   /** The unit the readout shows positions in, besides dots */
   unit: Unit;
   onSelect: (selection: Selection) => void;
@@ -73,6 +82,8 @@ type DesignOverlayProps = {
   onSelectAt: (offset: number) => void;
   /** Empty space was right-clicked */
   onPick: (cursor: Cursor) => void;
+  /** Select a range of the ZPL in the editor, like a line */
+  onReveal: (from: number, to: number) => void;
   onUndo: () => void;
   onRedo: () => void;
 };
@@ -174,6 +185,9 @@ const ALIGN: { how: Edge; label: string; path: string }[] = [
   },
 ];
 
+/** Space between a field's outline and its popover, in px */
+const POPOVER_GAP = 14;
+
 const place = (rect: Rect): CSSProperties => ({
   left: rect.x,
   top: rect.y,
@@ -210,6 +224,9 @@ export default function DesignOverlay({
   selection,
   hover,
   problems,
+  cursorAt,
+  popoverOpen,
+  onClosePopover,
   unit,
   onSelect,
   onHover,
@@ -217,6 +234,7 @@ export default function DesignOverlay({
   onDrag,
   onSelectAt,
   onPick,
+  onReveal,
   onUndo,
   onRedo,
 }: DesignOverlayProps) {
@@ -224,6 +242,9 @@ export default function DesignOverlay({
   const active = useRef<Active | undefined>(undefined);
   const [shown, setShown] = useState<Shown>();
   const [ghost, setGhost] = useState<Ghost>();
+  // The popover's size, and the part of the bench in view, to place it
+  const [popoverSize, setPopoverSize] = useState({ width: 284, height: 400 });
+  const [view, setView] = useState<Rect>();
 
   // Boxes in the design's dots, for the labels both have
   const boxes = useMemo(
@@ -482,16 +503,18 @@ export default function DesignOverlay({
       else onUndo();
       return;
     }
-    const result = keyEdit(design, selection, {
-      key: event.key,
-      shift: event.shiftKey,
-      mod,
-    });
-    if (!result) return;
-    event.preventDefault();
+    const result = runKey({ key: event.key, shift: event.shiftKey, mod });
+    if (result) event.preventDefault();
+  };
+
+  /** A designer key, from the keyboard or the popover's buttons; whether it did anything */
+  const runKey = (key: { key: string; shift: boolean; mod: boolean }) => {
+    const result = keyEdit(design, selection, key);
+    if (!result) return false;
     if (result.edit) apply(result.edit);
     if (result.selection) onSelect(result.selection);
     if (result.selectAt !== undefined) onSelectAt(result.selectAt);
+    return true;
   };
 
   const contextMenu = (event: MouseEvent<HTMLDivElement>) => {
@@ -789,6 +812,122 @@ export default function DesignOverlay({
         })
       : [];
 
+  // The options of a single selected field, beside the label, out of the way of a drag
+  const only =
+    single && !shown
+      ? fieldsOn(selection.label).find((f) => f.key === selection.keys[0])
+      : undefined;
+  const popover =
+    only && popoverOpen && view && boxes[selection.label]?.width ? (
+      <Popover
+        design={design}
+        field={only}
+        label={selection.label}
+        problems={problems}
+        cursorAt={cursorAt}
+        unit={unit}
+        at={anchorPopover(
+          outline(selection.label, only.bounds),
+          popoverSize,
+          view!,
+          POPOVER_GAP
+        )}
+        maxHeight={Math.max(160, Math.min(640, view!.height - 16))}
+        onSize={(size) =>
+          setPopoverSize((now) =>
+            now.width === size.width && now.height === size.height ? now : size
+          )
+        }
+        apply={apply}
+        onReveal={(line) => {
+          const offset = design.zpl
+            .split("\n")
+            .slice(0, line - 1)
+            .reduce((total, text) => total + text.length + 1, 0);
+          const { from, to } = lineRange(design.zpl, offset);
+          onReveal(from, to);
+        }}
+        onDuplicate={() => {
+          runKey({ key: "d", shift: false, mod: true });
+          // Back to the label, so the keys keep working on the copy
+          root.current?.focus({ preventScroll: true });
+        }}
+        onDelete={() => {
+          runKey({ key: "Delete", shift: false, mod: false });
+          root.current?.focus({ preventScroll: true });
+        }}
+        onLeave={() => root.current?.focus({ preventScroll: true })}
+        onClose={() => {
+          onClosePopover();
+          root.current?.focus({ preventScroll: true });
+        }}
+        onUndo={onUndo}
+        onRedo={onRedo}
+      />
+    ) : undefined;
+
+  const open = popover !== undefined;
+  const wanted = Boolean(only && popoverOpen);
+
+  // The part of the bench in view, in px from the overlay's corner, which the
+  // popover stays inside; it moves as the bench scrolls and zooms
+  useLayoutEffect(() => {
+    const area = root.current?.closest<HTMLElement>(".bench-area");
+    if (!wanted || !area) return;
+    const measure = () => {
+      const a = area.getBoundingClientRect();
+      const r = root.current!.getBoundingClientRect();
+      const next = {
+        x: a.left - r.left,
+        y: a.top - r.top,
+        width: area.clientWidth,
+        height: area.clientHeight,
+      };
+      setView((now) =>
+        now &&
+        (Object.keys(next) as (keyof Rect)[]).every(
+          (key) => Math.abs(now[key] - next[key]) < 0.5
+        )
+          ? now
+          : next
+      );
+    };
+    measure();
+    area.addEventListener("scroll", measure, { passive: true });
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(area);
+    return () => {
+      area.removeEventListener("scroll", measure);
+      sizes.disconnect();
+    };
+  }, [wanted, boxes]);
+
+  // A press anywhere else on the bench, off the labels and the popover, closes
+  // the popover; the field stays selected. Presses on the labels are the overlay's.
+  const closeRef = useRef(onClosePopover);
+  closeRef.current = onClosePopover;
+  useEffect(() => {
+    const area = root.current?.closest<HTMLElement>(".bench-area");
+    if (!open || !area) return;
+    const press = (event: globalThis.PointerEvent) => {
+      if (event.button !== 0 || root.current?.contains(event.target as Node)) {
+        return;
+      }
+      // The bench's own scrollbars and zoom buttons aren't "elsewhere"
+      if ((event.target as Element).closest(".zoom-controls")) return;
+      const box = area.getBoundingClientRect();
+      if (
+        event.clientX >= box.left + area.clientWidth ||
+        event.clientY >= box.top + area.clientHeight
+      ) {
+        return;
+      }
+      closeRef.current();
+    };
+    area.addEventListener("pointerdown", press);
+    return () => area.removeEventListener("pointerdown", press);
+  }, [open]);
+
   return (
     <div
       ref={root}
@@ -818,6 +957,7 @@ export default function DesignOverlay({
       {marquee}
       {readout}
       {bar}
+      {popover}
     </div>
   );
 }
