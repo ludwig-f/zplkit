@@ -167,21 +167,49 @@ const pasteField = (
   // Whole labels, and changed prefixes or delimiters, reach past the field
   if (/[\^~]\s*(X[AZ]|C[CDT])/i.test(pasted)) return [];
   try {
-    const origin = parse(pasted).commands.find(
+    const { commands } = parse(pasted);
+    const origin = commands.find(
       (c) => c.type === "FieldOrigin" || c.type === "FieldTypeset"
     );
-    if (origin) {
-      const { from, to, insert } = editParameters(pasted, origin, {
-        0: Math.max(0, inUnits(x, end.perUnit)),
-        1: Math.max(0, inUnits(y, end.perUnit)),
-      });
-      pasted = pasted.slice(0, from) + insert + pasted.slice(to);
+    // Only a whole field: text, URLs and half fields are not for the label
+    if (!origin || !commands.some((c) => c.type === "FieldSeparator")) {
+      return [];
     }
+    const { from, to, insert } = editParameters(pasted, origin, {
+      0: Math.max(0, inUnits(x, end.perUnit)),
+      1: Math.max(0, inUnits(y, end.perUnit)),
+    });
+    pasted = pasted.slice(0, from) + insert + pasted.slice(to);
   } catch {
     return [];
   }
   return [insertBeforeEnd(design, end.start, pasted)];
 };
+
+/** New field ZPL on a label, and the offset in the new text where it starts */
+type Placed = { changes: TextChange[]; selectAt: number };
+
+/** The insert as a placement, or undefined when it was refused */
+const placed = (changes: TextChange[]): Placed | undefined =>
+  changes.length > 0 ? { changes, selectAt: changes[0].from } : undefined;
+
+/** addField, saying where the new field starts so it can be selected */
+const addFieldAt = (
+  design: Design,
+  label: number,
+  kind: NewField,
+  x: number,
+  y: number
+): Placed | undefined => placed(addField(design, label, kind, x, y));
+
+/** pasteField, saying where the pasted field starts so it can be selected */
+const pasteFieldAt = (
+  design: Design,
+  label: number,
+  zpl: string,
+  x: number,
+  y: number
+): Placed | undefined => placed(pasteField(design, label, zpl, x, y));
 
 /**
  * Whether deleteFields and duplicateFields can take a field: it starts with
@@ -258,12 +286,14 @@ const deleteFields = (design: Design, keys: number[]): TextChange[] =>
     return changes;
   });
 
-export type { NewField };
+export type { NewField, Placed };
 export {
   addField,
+  addFieldAt,
   canRemove,
   deleteFields,
   duplicateFields,
   pasteField,
+  pasteFieldAt,
   rangeOf,
 };

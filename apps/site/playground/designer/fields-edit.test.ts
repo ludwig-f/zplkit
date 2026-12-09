@@ -2,10 +2,12 @@ import { describe, expect, test } from "vitest";
 import { designFor } from "./fields";
 import {
   addField,
+  addFieldAt,
   canRemove,
   deleteFields,
   duplicateFields,
   pasteField,
+  pasteFieldAt,
 } from "./fields-edit";
 import type { TextChange } from "@zplkit/core/internal";
 
@@ -206,5 +208,89 @@ describe("deleteFields", () => {
       options
     );
     expect(canRemove(design.labels[0].fields[0], design)).toBe(false);
+  });
+});
+
+/** The offsets where a label's fields start */
+const startsOn = (zpl: string, label: number) => {
+  const design = designFor(zpl, options);
+  return design.labels[label].fields.map(
+    (field) => design.commands[field.commands[0]].span?.start
+  );
+};
+
+describe("addFieldAt", () => {
+  test("says where the new field starts, so it can be selected", () => {
+    const zpl = "^XA\n^FO10,10^GB10,10,10^FS\n^XZ";
+    const placed = addFieldAt(designFor(zpl, options), 0, "text", 40, 50);
+    const next = apply(zpl, placed!.changes);
+    expect(next.slice(placed!.selectAt, placed!.selectAt + 12)).toBe(
+      "^FO40,50^A0N"
+    );
+    expect(startsOn(next, 0)).toContain(placed!.selectAt);
+  });
+
+  test("converts the point to the label's ^MU units", () => {
+    const zpl = "^XA^MUM^FO0,0^GB8,8,1^FS^XZ";
+    const placed = addFieldAt(designFor(zpl, options), 0, "text", 80, 40);
+    expect(apply(zpl, placed!.changes)).toContain("^FO10,5^A0N");
+  });
+
+  test("adds to the second label only", () => {
+    const zpl = "^XA^FO1,1^GB10,10,10^FS^XZ^XA^FO2,2^GB10,10,10^FS^XZ";
+    const placed = addFieldAt(designFor(zpl, options), 1, "qr", 5, 6);
+    const next = apply(zpl, placed!.changes);
+    expect(next.startsWith("^XA^FO1,1^GB10,10,10^FS^XZ^XA")).toBe(true);
+    expect(startsOn(next, 1)).toContain(placed!.selectAt);
+    expect(startsOn(next, 0)).not.toContain(placed!.selectAt);
+  });
+
+  test("is undefined after a ^CD changed the delimiter", () => {
+    const design = designFor("^XA^CD|^XZ", options);
+    expect(addFieldAt(design, 0, "text", 10, 10)).toBeUndefined();
+  });
+
+  test("is undefined on a label without ^XZ", () => {
+    const design = designFor("^XA^FO1,1^GB10,10,10^FS", options);
+    expect(addFieldAt(design, 0, "text", 10, 10)).toBeUndefined();
+  });
+});
+
+describe("pasteFieldAt", () => {
+  test("moves the pasted ^FO to the point and says where it starts", () => {
+    const zpl = "^XA^XZ";
+    const placed = pasteFieldAt(
+      designFor(zpl, options),
+      0,
+      "^FO0,0^A0N,30^FDHi^FS",
+      40,
+      50
+    );
+    const next = apply(zpl, placed!.changes);
+    expect(next).toBe("^XA^FO40,50^A0N,30^FDHi^FS^XZ");
+    expect(startsOn(next, 0)).toContain(placed!.selectAt);
+  });
+
+  test("refuses text that is not a field", () => {
+    const design = designFor("^XA^XZ", options);
+    for (const text of [
+      "hello",
+      "https://zplkit.fingal.dev",
+      "^XA^FO1,1^FDa^FS^XZ",
+      "",
+      "   ",
+    ]) {
+      expect(pasteFieldAt(design, 0, text, 10, 10)).toBeUndefined();
+    }
+  });
+
+  test("refuses a field without ^FS", () => {
+    const design = designFor("^XA^XZ", options);
+    expect(pasteFieldAt(design, 0, "^FO10,10^FDhi", 10, 10)).toBeUndefined();
+  });
+
+  test("refuses a field without ^FO or ^FT", () => {
+    const design = designFor("^XA^XZ", options);
+    expect(pasteFieldAt(design, 0, "^FDhi^FS", 10, 10)).toBeUndefined();
   });
 });
