@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
+  ClipboardEvent,
   CSSProperties,
   KeyboardEvent,
   MouseEvent,
@@ -23,7 +24,7 @@ import {
   type Handle,
 } from "./drag";
 import { fieldAt, type Design } from "./fields";
-import { addFieldAt, type NewField } from "./fields-edit";
+import { addFieldAt, pasteFieldAt, type NewField } from "./fields-edit";
 import {
   grow,
   labelAt,
@@ -450,10 +451,48 @@ export default function DesignOverlay({
     onDrag(false);
   };
 
+  /** Where the pointer last was on a label, in dots, to paste there */
+  const lastPoint = useRef<{ label: number; x: number; y: number } | undefined>(
+    undefined
+  );
+
+  /** Paste a field's ZPL under the pointer, or at the top left of the selected label */
+  const paste = (event: ClipboardEvent<HTMLDivElement>) => {
+    // The popover's fields and the buttons are for their own text
+    if (
+      (event.target as Element).closest("input, textarea, [contenteditable]")
+    ) {
+      return;
+    }
+    const text = event.clipboardData.getData("text/plain");
+    const at = lastPoint.current ?? { label: selection.label, x: 20, y: 20 };
+    const label = design.labels[at.label] ? at.label : 0;
+    const { width, height } = design.labels[label] ?? { width: 1, height: 1 };
+    const placed = pasteFieldAt(
+      design,
+      label,
+      text,
+      Math.min(Math.max(Math.floor(at.x), 0), width - 1),
+      Math.min(Math.max(Math.floor(at.y), 0), height - 1)
+    );
+    if (!placed) {
+      // Other text is the browser's to paste; ZPL for a field is worth saying no to
+      if (/[\^~]F[OT]/i.test(text)) {
+        event.preventDefault();
+        onNotice("That ZPL can't be pasted onto this label as a field.");
+      }
+      return;
+    }
+    event.preventDefault();
+    apply(designerEdit(placed.changes, { drag: claimDragId() }));
+    onSelectAt(placed.selectAt);
+  };
+
   const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = active.current;
     if (!drag) {
       const found = locate(event);
+      lastPoint.current = found && { label: found.label, ...found.at };
       const field =
         found && fieldAt(design.labels[found.label], found.at.x, found.at.y);
       onHover(field && found && { key: field.key, label: found.label });
@@ -974,8 +1013,10 @@ export default function DesignOverlay({
         if (drag?.pointer === event.pointerId) finish(drag, event, true);
       }}
       onPointerLeave={() => {
+        lastPoint.current = undefined;
         if (!active.current) onHover(undefined);
       }}
+      onPaste={paste}
       onKeyDown={keyDown}
       onContextMenu={contextMenu}
     >
