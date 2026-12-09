@@ -824,8 +824,15 @@ export default function DesignOverlay({
           const { from, to } = lineRange(design.zpl, offset);
           onReveal(from, to);
         }}
-        onDuplicate={() => runKey({ key: "d", shift: false, mod: true })}
-        onDelete={() => runKey({ key: "Delete", shift: false, mod: false })}
+        onDuplicate={() => {
+          runKey({ key: "d", shift: false, mod: true });
+          // Back to the label, so the keys keep working on the copy
+          root.current?.focus({ preventScroll: true });
+        }}
+        onDelete={() => {
+          runKey({ key: "Delete", shift: false, mod: false });
+          root.current?.focus({ preventScroll: true });
+        }}
         onLeave={() => root.current?.focus({ preventScroll: true })}
         onUndo={onUndo}
         onRedo={onRedo}

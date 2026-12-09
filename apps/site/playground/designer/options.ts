@@ -248,8 +248,7 @@ const contentsOption = (
   { design, field }: Reader,
   label: number,
   id: "contents" | "data",
-  name: string,
-  value?: (data: string) => string
+  name: string
 ): Option => {
   const index = field.commands.find(
     (i) => design.commands[i]?.type === "FieldData"
@@ -266,7 +265,7 @@ const contentsOption = (
   const option: Option = {
     id,
     label: name,
-    value: value ? value(text) : text,
+    value: text,
     editable: true,
     scope,
   };
@@ -290,7 +289,7 @@ const contentsOption = (
   if (hex === "editable") {
     return {
       ...option,
-      value: value ? value(unescape(text) ?? text) : unescape(text) ?? text,
+      value: unescape(text) ?? text,
     };
   }
   return option;
