@@ -1,5 +1,5 @@
 import { parse } from "@zplkit/core";
-import { Raster, fillPath } from "./raster.js";
+import { Raster, fillInto } from "./raster.js";
 import { boxPath, circlePath, diagonalPath, ellipsePath } from "./shapes.js";
 import { countCopies } from "./copies.js";
 import { expandFormats } from "./formats.js";
@@ -8,8 +8,8 @@ import { drawText, textWidth } from "./text.js";
 import { drawBarcode, drawPlaceholder } from "./barcode.js";
 import { drawSymbol } from "./symbols.js";
 import type { Command } from "@zplkit/core";
-import type { Element } from "./layout.js";
-import type { Color } from "./raster.js";
+import type { Element, LabelLayout } from "./layout.js";
+import type { Color, Fill } from "./raster.js";
 
 type RenderOptions = {
   /** Label width in millimeters */
@@ -67,7 +67,11 @@ const textOptions = (element: TextElement, dpmm: number) => ({
  * laid-out width, anything else by where its dots end, found by drawing it
  * once at the left edge
  */
-const justified = (element: Element, raster: Raster, dpmm: number): Element => {
+const justified = (
+  element: Element,
+  size: Pick<Raster, "width" | "height" | "sampling">,
+  dpmm: number
+): Element => {
   if (!element.right) return element;
   if (element.kind === "text") {
     return {
@@ -75,7 +79,7 @@ const justified = (element: Element, raster: Raster, dpmm: number): Element => {
       x: element.x - textWidth(element.text, textOptions(element, dpmm)),
     };
   }
-  const trial = new Raster(raster.width, raster.height, raster.sampling);
+  const trial = new Raster(size.width, size.height, size.sampling);
   draw(trial, { ...element, x: 0 }, dpmm);
   let end = 0;
   for (let i = 0; i < trial.ink.length; i++) {
@@ -84,19 +88,18 @@ const justified = (element: Element, raster: Raster, dpmm: number): Element => {
   return { ...element, x: element.x - end };
 };
 
-/** Draw an element in the given color, ignoring reverse printing */
-const draw = (
-  raster: Raster,
-  element: Element,
+/** Draw anything but a bitmap as filled paths, ignoring reverse printing */
+const trace = (
+  fill: Fill,
+  element: Exclude<Element, { kind: "bitmap" }>,
   dpmm: number,
-  color: Color = "B"
+  color: Color
 ): void => {
   const { x, y } = element;
 
   switch (element.kind) {
     case "box":
-      fillPath(
-        raster,
+      fill(
         boxPath(
           x,
           y,
@@ -109,22 +112,19 @@ const draw = (
       );
       break;
     case "circle":
-      fillPath(
-        raster,
+      fill(
         circlePath(x, y, element.diameter, element.thickness),
         element.color === "W" ? "W" : color
       );
       break;
     case "ellipse":
-      fillPath(
-        raster,
+      fill(
         ellipsePath(x, y, element.width, element.height, element.thickness),
         element.color === "W" ? "W" : color
       );
       break;
     case "diagonal":
-      fillPath(
-        raster,
+      fill(
         diagonalPath(
           x,
           y,
@@ -137,45 +137,62 @@ const draw = (
       );
       break;
     case "text":
-      drawText(raster, element.text, textOptions(element, dpmm), color);
+      drawText(fill, element.text, textOptions(element, dpmm), color);
       break;
     case "barcode":
-      drawBarcode(raster, element, dpmm, color);
+      drawBarcode(fill, element, dpmm, color);
       break;
     case "symbol":
-      drawSymbol(raster, element, color);
+      drawSymbol(fill, element, color);
       break;
     case "placeholder":
-      drawPlaceholder(raster, element, dpmm, color);
+      drawPlaceholder(fill, element, dpmm, color);
       break;
-    case "bitmap": {
-      const {
-        bytes,
-        bytesPerRow,
-        rows,
-        magnificationX: mx,
-        magnificationY: my,
-      } = element;
-      raster.touch(x, y, x + bytesPerRow * 8 * mx, y + rows * my);
-      for (let row = 0; row < rows; row++) {
-        for (let bit = 0; bit < bytesPerRow * 8; bit++) {
-          const byte = bytes[row * bytesPerRow + (bit >> 3)];
-          if (!((byte >> (7 - (bit & 7))) & 1)) continue;
+  }
+};
 
-          for (let dy = 0; dy < my; dy++) {
-            const py = y + row * my + dy;
-            if (py < 0 || py >= raster.height) continue;
-            for (let dx = 0; dx < mx; dx++) {
-              const px = x + bit * mx + dx;
-              if (px < 0 || px >= raster.width) continue;
-              raster.ink[py * raster.width + px] = color === "B" ? 1 : 0;
-            }
-          }
+/** Stamp a bitmap's black dots straight onto the raster */
+const stamp = (
+  raster: Raster,
+  element: Extract<Element, { kind: "bitmap" }>,
+  color: Color
+): void => {
+  const { x, y } = element;
+  const {
+    bytes,
+    bytesPerRow,
+    rows,
+    magnificationX: mx,
+    magnificationY: my,
+  } = element;
+  raster.touch(x, y, x + bytesPerRow * 8 * mx, y + rows * my);
+  for (let row = 0; row < rows; row++) {
+    for (let bit = 0; bit < bytesPerRow * 8; bit++) {
+      const byte = bytes[row * bytesPerRow + (bit >> 3)];
+      if (!((byte >> (7 - (bit & 7))) & 1)) continue;
+
+      for (let dy = 0; dy < my; dy++) {
+        const py = y + row * my + dy;
+        if (py < 0 || py >= raster.height) continue;
+        for (let dx = 0; dx < mx; dx++) {
+          const px = x + bit * mx + dx;
+          if (px < 0 || px >= raster.width) continue;
+          raster.ink[py * raster.width + px] = color === "B" ? 1 : 0;
         }
       }
-      break;
     }
   }
+};
+
+/** Draw an element in the given color, ignoring reverse printing */
+const draw = (
+  raster: Raster,
+  element: Element,
+  dpmm: number,
+  color: Color = "B"
+): void => {
+  if (element.kind === "bitmap") stamp(raster, element, color);
+  else trace(fillInto(raster), element, dpmm, color);
 };
 
 /** Draw a reversed element: wherever it has ink, invert what's underneath */
@@ -202,18 +219,16 @@ const MAX_DOTS = 100_000_000;
 const MAX_LABELS = 10_000;
 
 /**
- * Render each label in ZPL (or parsed commands) to a raster of ink coverage.
- * Labels without ^PW use the full width; narrower print widths are centered,
- * like printers do.
+ * A label's size in dots and what's on each label, after checking that
+ * there aren't too many dots or labels to draw
  */
-const renderLabels = (
+const prepare = (
   zpl: string | readonly Command[],
   options: RenderOptions
-): Raster[] => {
+): { width: number; height: number; labels: LabelLayout[] } => {
   const commands = typeof zpl === "string" ? parse(zpl).commands : zpl;
   const width = Math.ceil(options.widthMm * options.dpmm - 1e-9);
   const height = Math.ceil(options.heightMm * options.dpmm - 1e-9);
-  const sampling = options.antialias ? "coverage" : "center";
   if (width * height > MAX_DOTS) {
     throw new RangeError(
       `The label is ${width} × ${height} dots, too large to render. The largest real labels have about 30 million dots.`
@@ -229,13 +244,29 @@ const renderLabels = (
     }
   }
 
-  return layout(commands, {
+  const labels = layout(commands, {
     fonts: options.fonts,
     font0: options.font0,
     dpmm: options.dpmm,
     limit: options.limit,
     clock: options.clock,
-  }).map((label) => {
+  });
+  return { width, height, labels };
+};
+
+/**
+ * Render each label in ZPL (or parsed commands) to a raster of ink coverage.
+ * Labels without ^PW use the full width; narrower print widths are centered,
+ * like printers do.
+ */
+const renderLabels = (
+  zpl: string | readonly Command[],
+  options: RenderOptions
+): Raster[] => {
+  const { width, height, labels } = prepare(zpl, options);
+  const sampling = options.antialias ? "coverage" : "center";
+
+  return labels.map((label) => {
     const printWidth = Math.min(width, label.printWidth ?? width);
     const printed = new Raster(printWidth, height, sampling);
 
@@ -273,4 +304,4 @@ const renderLabels = (
 };
 
 export type { RenderOptions };
-export { draw, justified, renderLabels };
+export { draw, justified, prepare, renderLabels, trace };

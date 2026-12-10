@@ -22,7 +22,6 @@ import {
   encodeUpcEanExtension,
 } from "./barcodes/upc-ean.js";
 import { encodeInterleaved2of5 } from "./barcodes/interleaved2of5.js";
-import { fillPath } from "./raster.js";
 import {
   drawGlyphs,
   faceFor,
@@ -31,7 +30,7 @@ import {
   scaledFace,
 } from "./text.js";
 import type { Element } from "./layout.js";
-import type { Color, Raster } from "./raster.js";
+import type { Color, Fill } from "./raster.js";
 import type { Face, Place } from "./text.js";
 
 type Barcode = Extract<Element, { kind: "barcode" }>;
@@ -748,7 +747,7 @@ const encode = (barcode: Barcode, dpmm: number): Linear | Matrix | Postal => {
 
 /** Fill the rectangle from (u0, v0) to (u1, v1) in barcode coordinates */
 const fillRect = (
-  raster: Raster,
+  fill: Fill,
   place: Place,
   u0: number,
   v0: number,
@@ -756,11 +755,7 @@ const fillRect = (
   v1: number,
   color: Color
 ) =>
-  fillPath(
-    raster,
-    [[place(u0, v0), place(u1, v0), place(u1, v1), place(u0, v1)]],
-    color
-  );
+  fill([[place(u0, v0), place(u1, v0), place(u1, v1), place(u0, v1)]], color);
 
 /**
  * The interpretation line's font: the field's ^A font if it had one,
@@ -778,7 +773,7 @@ const advanceOf = (face: Face, text: string) => {
 };
 
 const drawLinear = (
-  raster: Raster,
+  fill: Fill,
   barcode: Barcode,
   symbol: Linear,
   dpmm: number,
@@ -797,7 +792,7 @@ const drawLinear = (
   widths.forEach((w, i) => {
     if (i % 2 === 0) {
       const bottom = guards.has(i) ? extension : 0;
-      fillRect(raster, place, u, -height, u + w, bottom, color);
+      fillRect(fill, place, u, -height, u + w, bottom, color);
     }
     u += w;
   });
@@ -811,7 +806,7 @@ const drawLinear = (
       const advance = advanceOf(face, text);
       const start = from === to ? from : (from + to - advance) / 2;
       const glyphs = placeLine(face, text, start, top + face.ascent);
-      drawGlyphs(raster, glyphs, place, color);
+      drawGlyphs(fill, glyphs, place, color);
     }
     return;
   }
@@ -827,7 +822,7 @@ const drawLinear = (
     (width - advance) / 2,
     top + face.ascent
   );
-  drawGlyphs(raster, glyphs, place, color);
+  drawGlyphs(fill, glyphs, place, color);
 
   if (symbol.boxes) {
     // Outlines a third of the font's height wide and two thirds tall,
@@ -842,10 +837,10 @@ const drawLinear = (
       const x0 = Math.round(left + (cell - boxWidth) / 2);
       const x1 = x0 + boxWidth;
       const y0 = baseline - boxHeight;
-      fillRect(raster, place, x0, y0, x1, y0 + lineWidth, color);
-      fillRect(raster, place, x0, baseline - lineWidth, x1, baseline, color);
-      fillRect(raster, place, x0, y0, x0 + lineWidth, baseline, color);
-      fillRect(raster, place, x1 - lineWidth, y0, x1, baseline, color);
+      fillRect(fill, place, x0, y0, x1, y0 + lineWidth, color);
+      fillRect(fill, place, x0, baseline - lineWidth, x1, baseline, color);
+      fillRect(fill, place, x0, y0, x0 + lineWidth, baseline, color);
+      fillRect(fill, place, x1 - lineWidth, y0, x1, baseline, color);
     }
   }
 };
@@ -871,7 +866,7 @@ const postalRows = (bar: PostalBar, height: number): [number, number] => {
 };
 
 const drawPostal = (
-  raster: Raster,
+  fill: Fill,
   barcode: Barcode,
   symbol: Postal,
   dpmm: number,
@@ -886,7 +881,7 @@ const drawPostal = (
   bars.forEach((bar, i) => {
     const [top, bottom] = postalRows(bar, height);
     fillRect(
-      raster,
+      fill,
       place,
       starts[i],
       top - height,
@@ -906,11 +901,11 @@ const drawPostal = (
     (width - advance) / 2,
     top + face.ascent
   );
-  drawGlyphs(raster, glyphs, place, color);
+  drawGlyphs(fill, glyphs, place, color);
 };
 
 const drawMatrix = (
-  raster: Raster,
+  fill: Fill,
   barcode: Barcode,
   symbol: Matrix,
   color: Color
@@ -934,7 +929,7 @@ const drawMatrix = (
       if (!modules[row * columns + column]) continue;
       const u = column * moduleSize;
       const v = row * rowHeight - height;
-      fillRect(raster, place, u, v, u + moduleSize, v + rowHeight, color);
+      fillRect(fill, place, u, v, u + moduleSize, v + rowHeight, color);
     }
   }
 };
@@ -965,7 +960,7 @@ const maxiCodeData = (data: string, mode: number) => {
 
 /** MaxiCode is always about 25 by 24 mm, and can't be turned */
 const drawMaxiCode = (
-  raster: Raster,
+  fill: Fill,
   barcode: Barcode,
   mode: number,
   dpmm: number,
@@ -980,8 +975,7 @@ const drawMaxiCode = (
     { ...barcode, y }
   );
   const paths = encodeMaxiCode(maxiCodeData(barcode.data, mode), mode);
-  fillPath(
-    raster,
+  fill(
     paths.map((path) =>
       path.map(([u, v]) => place(u * width, v * height - height))
     ),
@@ -990,13 +984,13 @@ const drawMaxiCode = (
 };
 
 const drawBarcode = (
-  raster: Raster,
+  fill: Fill,
   barcode: Barcode,
   dpmm: number,
   color: Color
 ): void => {
   if (barcode.symbology.type === "MaxiCode") {
-    drawMaxiCode(raster, barcode, barcode.symbology.mode ?? 2, dpmm, color);
+    drawMaxiCode(fill, barcode, barcode.symbology.mode ?? 2, dpmm, color);
     return;
   }
   let symbol: ReturnType<typeof encode>;
@@ -1005,7 +999,7 @@ const drawBarcode = (
   } catch {
     // Data the symbology can't encode, like a postal code of the wrong length
     drawPlaceholder(
-      raster,
+      fill,
       {
         ...barcode,
         kind: "placeholder",
@@ -1018,11 +1012,11 @@ const drawBarcode = (
     return;
   }
   if (symbol.kind === "linear") {
-    drawLinear(raster, barcode, symbol, dpmm, color);
+    drawLinear(fill, barcode, symbol, dpmm, color);
   } else if (symbol.kind === "postal") {
-    drawPostal(raster, barcode, symbol, dpmm, color);
+    drawPostal(fill, barcode, symbol, dpmm, color);
   } else {
-    drawMatrix(raster, barcode, symbol, color);
+    drawMatrix(fill, barcode, symbol, color);
   }
 };
 
@@ -1031,7 +1025,7 @@ const drawBarcode = (
  * command, so a preview doesn't silently leave it out
  */
 const drawPlaceholder = (
-  raster: Raster,
+  fill: Fill,
   placeholder: Placeholder,
   dpmm: number,
   color: Color
@@ -1059,12 +1053,11 @@ const drawPlaceholder = (
     placeholder
   );
   // Outline and diagonals, with the bottom edge at v = 0
-  fillRect(raster, place, 0, -height, width, -height + line, color);
-  fillRect(raster, place, 0, -line, width, 0, color);
-  fillRect(raster, place, 0, -height, line, 0, color);
-  fillRect(raster, place, width - line, -height, width, 0, color);
-  fillPath(
-    raster,
+  fillRect(fill, place, 0, -height, width, -height + line, color);
+  fillRect(fill, place, 0, -line, width, 0, color);
+  fillRect(fill, place, 0, -height, line, 0, color);
+  fillRect(fill, place, width - line, -height, width, 0, color);
+  fill(
     [
       [
         place(0, -height),
@@ -1086,7 +1079,7 @@ const drawPlaceholder = (
   const top = (-height - face.height) / 2;
   const clear = color === "B" ? "W" : "B";
   fillRect(
-    raster,
+    fill,
     place,
     padding / 2,
     top - 2,
@@ -1095,7 +1088,7 @@ const drawPlaceholder = (
     clear
   );
   const glyphs = placeLine(face, text, padding, top + face.ascent);
-  drawGlyphs(raster, glyphs, place, color);
+  drawGlyphs(fill, glyphs, place, color);
 };
 
 export { drawBarcode, drawPlaceholder };

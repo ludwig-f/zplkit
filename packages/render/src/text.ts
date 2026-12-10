@@ -12,9 +12,8 @@
 import { parseFont, flattenGlyph } from "./font.js";
 import { font0Advances, font0Data, font0Ink } from "./fonts/font0.js";
 import { dejavuMonoBoldData, dejavuMonoData } from "./fonts/dejavu.js";
-import { fillPath } from "./raster.js";
 import type { Font } from "./font.js";
-import type { Color, Raster } from "./raster.js";
+import type { Color, Fill } from "./raster.js";
 
 /** Font 0's capitals are three quarters of the character height */
 const CAP_HEIGHT = 0.75;
@@ -699,7 +698,7 @@ const scaledFace = (font: string, scale: number, dpmm: number): Face =>
 
 /** Draw text in one of the built-in fonts, on one line or wrapped in a block */
 const drawText = (
-  raster: Raster,
+  fill: Fill,
   text: string,
   options: TextOptions,
   color: Color
@@ -710,7 +709,7 @@ const drawText = (
     : options.direction
     ? layoutDirected(face, text, options.direction)
     : layoutLine(face, text);
-  drawGlyphs(raster, block.glyphs, placement(block, options), color);
+  drawGlyphs(fill, block.glyphs, placement(block, options), color);
 };
 
 /**
@@ -735,7 +734,7 @@ type Place = (u: number, v: number) => readonly [number, number];
 
 /** Fill placed glyphs, mapping text coordinates onto the label with `place` */
 const drawGlyphs = (
-  raster: Raster,
+  fill: Fill,
   glyphs: PlacedGlyph[],
   place: Place,
   color: Color
@@ -746,7 +745,7 @@ const drawGlyphs = (
         place(pen + gx * scaleX, baseline - gy * scaleY)
       )
     );
-    if (contours.length) fillPath(raster, contours, color, { dropouts: true });
+    if (contours.length) fill(contours, color, { dropouts: true });
   }
 };
 
