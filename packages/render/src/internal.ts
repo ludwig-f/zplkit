@@ -4,3 +4,4 @@
  */
 export { designLabels } from "./design.js";
 export type { DesignField, DesignLabel, Rect } from "./design.js";
+export { filledSize } from "./text.js";

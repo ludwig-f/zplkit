@@ -307,7 +307,34 @@ const deleteFields = (design: Design, keys: number[]): TextChange[] =>
   });
 
 export type { NewField, Placed };
+/**
+ * Where a new field goes when its first choice is taken: a field's top left
+ * already there steps it down and right, so adding twice doesn't stack them.
+ * Stays inside the label when its size is given.
+ */
+const freeSpot = (
+  fields: { bounds: { x: number; y: number } }[],
+  x: number,
+  y: number,
+  step: number,
+  label?: { width: number; height: number }
+): { x: number; y: number } => {
+  const taken = (px: number, py: number) =>
+    fields.some(
+      ({ bounds }) =>
+        Math.abs(bounds.x - px) < step / 2 && Math.abs(bounds.y - py) < step / 2
+    );
+  let spot = { x, y };
+  while (taken(spot.x, spot.y)) {
+    const next = { x: spot.x + step, y: spot.y + step };
+    if (label && (next.x >= label.width || next.y >= label.height)) break;
+    spot = next;
+  }
+  return spot;
+};
+
 export {
+  freeSpot,
   addField,
   addFieldAt,
   canRemove,

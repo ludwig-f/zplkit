@@ -92,6 +92,14 @@ describe("setOption text", () => {
     );
   });
 
+  test("changing a bitmap font field keeps the width the printer drew", () => {
+    // ^CFA,30 draws 15 wide; writing 30 would make the text twice as wide
+    const cf = "^XA^CFA,30^FO10,10^FDHi^FS^XZ";
+    expect(edit(cf, "rotation", "R")).toBe(
+      "^XA^CFA,30^FO10,10^AAR,30,15^FDHi^FS^XZ"
+    );
+  });
+
   test("a new ^A goes after ^FH when the field has one", () => {
     const fh = "^XA^CF0,30^FO10,10^FH^FDA_5EB^FS^XZ";
     expect(edit(fh, "rotation", "R")).toBe(

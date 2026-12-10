@@ -668,6 +668,31 @@ const faceFor = (
   return bitmapFace(cell, givenX ?? givenY ?? 1, givenY ?? givenX ?? 1);
 };
 
+/**
+ * The height and width a built-in font is drawn at, when one of them is left
+ * out of ^A or ^CF. A bitmap font takes the other's magnification, so ^CFA,30
+ * is 15 wide, not 30; a scalable font takes the other's dots.
+ */
+const filledSize = (
+  font: string,
+  size: { height?: number; width?: number },
+  dpmm: number
+): { height: number | undefined; width: number | undefined } => {
+  const cell = cellFor(font, dpmm);
+  const { height, width } = size;
+  if (!cell || (height !== undefined && width !== undefined)) {
+    return { height: height ?? width, width: width ?? height };
+  }
+  const mag = magnification(
+    height ?? width,
+    height === undefined ? cell.width : cell.height
+  );
+  return {
+    height: height ?? (mag === undefined ? undefined : cell.height * mag),
+    width: width ?? (mag === undefined ? undefined : cell.width * mag),
+  };
+};
+
 /** A bitmap font scaled freely, as for barcode interpretation lines */
 const scaledFace = (font: string, scale: number, dpmm: number): Face =>
   bitmapFace(cellFor(font, dpmm)!, scale, scale);
@@ -737,6 +762,7 @@ export {
   drawText,
   drawGlyphs,
   faceFor,
+  filledSize,
   scaledFace,
   placeLine,
   placement,

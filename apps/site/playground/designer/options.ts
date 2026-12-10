@@ -1,4 +1,5 @@
 import type { Command } from "@zplkit/core";
+import { filledSize } from "@zplkit/render/internal";
 import type { DesignField } from "@zplkit/render/internal";
 import type { Problem } from "../analyze";
 import { fieldAtOffset, type Design } from "./fields";
@@ -313,12 +314,21 @@ const textOptions = (reader: Reader, label: number): Option[] => {
     | undefined;
   const per = sizeFrom ? reader.dots[sizeFrom.index] : 1;
   // A missing height or width is the other, as the printer draws it
-  const height = source ? round((source.height ?? source.width ?? 9) * per) : 9;
-  const width = source ? round((source.width ?? source.height ?? 9) * per) : 5;
   const block = field.commands.some(
     (i) => design.commands[i]?.type === "FieldBlock"
   );
   const fontName = own?.command.type === "Font" ? own.command.font : undefined;
+  // A bitmap font with one size left out keeps the other's magnification, not
+  // its dots, so ask the renderer what it draws
+  const inDots = (n: number | undefined) =>
+    n === undefined ? undefined : n * per;
+  const filled = filledSize(
+    fontName ?? fallbackFont?.command.font ?? "A",
+    { height: inDots(source?.height), width: inDots(source?.width) },
+    design.dpmm
+  );
+  const height = source ? round(filled.height ?? 9) : 9;
+  const width = source ? round(filled.width ?? 9) : 5;
   return [
     contentsOption(reader, label, "contents", "Contents"),
     {
