@@ -14,7 +14,14 @@ import "./styles.css";
 import { PopoverClose } from "fumadocs-ui/components/ui/popover";
 import Editor from "./Editor";
 import ProblemList from "./ProblemList";
-import { Code, FileArchive, ImageDown, Link2, WrapText } from "lucide-react";
+import {
+  Code,
+  FileArchive,
+  FileType,
+  ImageDown,
+  Link2,
+  WrapText,
+} from "lucide-react";
 import { format } from "@zplkit/core";
 import { convert } from "@zplkit/core/convert";
 import type { ConvertOptions } from "@zplkit/core/convert";
@@ -37,6 +44,7 @@ import {
   toMm,
 } from "./units";
 import { DiscardDialog, ExportMenu, TemplateMenu, ViewMenu } from "./chrome";
+import { pdfFile, svgFiles } from "./vector-export";
 import ToolTitle from "./ToolTitle";
 import type { Cursor } from "./Bench";
 import type { EditorHandle } from "./Editor";
@@ -537,6 +545,38 @@ export default function Viewer() {
     }
   };
 
+  /** The labels shown as SVG files, or every label in one PDF */
+  const downloadVector = async (format: "svg" | "pdf") => {
+    setNotice(`Making the ${format.toUpperCase()}…`);
+    const options = {
+      widthMm: labelSize.width,
+      heightMm: labelSize.height,
+      dpmm,
+      fonts: fonts.fonts,
+      font0: fonts.font0?.bytes,
+    };
+    try {
+      const files =
+        format === "svg"
+          ? await svgFiles(zpl, { ...options, limit: images.length }, name)
+          : [await pdfFile(zpl, { ...options, limit: ZIP_LABELS }, name)];
+      for (const { filename, blob } of files) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+      setNotice(`Downloaded ${files.map((file) => file.filename).join(", ")}`);
+    } catch (cause) {
+      setNotice(
+        `The labels couldn't be rendered: ${
+          cause instanceof Error ? cause.message : String(cause)
+        }`
+      );
+    }
+  };
+
   /** One field or setting per line; undo brings the old text back */
   const formatZpl = () => {
     const formatted = format(zpl);
@@ -689,6 +729,29 @@ export default function Viewer() {
                 >
                   Download PNG
                 </button>
+              ),
+            },
+            {
+              icon: <FileType />,
+              title: "SVG and PDF",
+              detail: "Sharp at any size, for ordinary printers",
+              actions: (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => downloadVector("svg")}
+                    disabled={!images.length}
+                  >
+                    Download SVG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadVector("pdf")}
+                    disabled={!images.length}
+                  >
+                    Download PDF
+                  </button>
+                </>
               ),
             },
             ...((labelTotal ?? 0) > images.length
