@@ -5,6 +5,7 @@ import { encodePng } from "./png.js";
 import { renderLabels } from "./render.js";
 import { recordLabels } from "./record.js";
 import { toSvg } from "./svg.js";
+import { toPdf } from "./pdf.js";
 import type { RenderOptions } from "./render.js";
 
 const toBase64 = (bytes: Uint8Array): string => {
@@ -76,7 +77,7 @@ const renderZpl = async (
   );
 };
 
-/** Options for `renderSvg()` */
+/** Options for `renderSvg()` and `renderPdf()` */
 type VectorOptions = Omit<RenderOptions, "antialias">;
 
 /**
@@ -88,10 +89,28 @@ const renderSvg = async (
   options: VectorOptions
 ): Promise<string[]> => recordLabels(zpl, options).map(toSvg);
 
+/**
+ * Render ZPL to a PDF with a page per different label, at the label's size,
+ * for ordinary printers and for sending to people. Copies from ^PQ don't
+ * repeat pages.
+ */
+const renderPdf = async (
+  zpl: string,
+  options: VectorOptions
+): Promise<Uint8Array> => {
+  const labels = recordLabels(zpl, options);
+  if (!labels.length) {
+    throw new RangeError(
+      "The ZPL prints no labels, so there's nothing to put in a PDF."
+    );
+  }
+  return toPdf(labels);
+};
+
 export type { RenderOptions, RenderZplOptions, VectorOptions, PrintedLabel };
 export type { Path, Point, Color, Sampling } from "./raster.js";
 export type { Element, LabelLayout, LayoutOptions } from "./layout.js";
 export { renderZpl, renderPrinted, renderLabels, countLabels, encodePng };
-export { renderSvg };
+export { renderSvg, renderPdf };
 export { Raster, fillPath } from "./raster.js";
 export { layout } from "./layout.js";
