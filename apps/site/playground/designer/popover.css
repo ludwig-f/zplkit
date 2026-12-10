@@ -81,7 +81,7 @@
   cursor: pointer;
 }
 
-.designer .popover .notice {
+.designer .popover .field-notice {
   margin: 0 0 10px;
   padding: 8px 10px;
   border: 1px solid var(--zk-view-line);
@@ -89,17 +89,17 @@
   background: var(--zk-view-soft);
 }
 
-.designer .popover .notice.problem {
+.designer .popover .field-notice.is-problem {
   border-color: var(--zk-warn-line);
   background: var(--zk-warn-soft);
   color: var(--zk-warn);
 }
 
-.designer .popover .notice strong {
+.designer .popover .field-notice strong {
   font-size: 12px;
 }
 
-.designer .popover .notice p {
+.designer .popover .field-notice p {
   margin: 2px 0 0;
   color: var(--zk-ink-2);
   font-size: 12.5px;

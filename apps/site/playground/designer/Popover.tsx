@@ -277,7 +277,7 @@ export default function Popover({
         </button>
       </header>
       {panel.notices.map((notice, i) => (
-        <div className={`notice ${notice.kind}`} key={i} role="note">
+        <div className={`field-notice is-${notice.kind}`} key={i} role="note">
           <strong>{notice.title}</strong>
           <p>{notice.text}</p>
         </div>
@@ -297,8 +297,15 @@ export default function Popover({
           }}
         />
       )}
+      {!panel.canRemove && (
+        <p className="note whole">
+          This field can&rsquo;t be duplicated or deleted here, because it
+          isn&rsquo;t written as one piece with its own position. Change it in
+          the ZPL.
+        </p>
+      )}
       <footer>
-        <button type="button" onClick={onDuplicate}>
+        <button type="button" disabled={!panel.canRemove} onClick={onDuplicate}>
           Duplicate <kbd>⌘D</kbd>
         </button>
         <button
