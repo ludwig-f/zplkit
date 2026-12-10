@@ -3,6 +3,8 @@ import { countCopies } from "./copies.js";
 import { expandFormats } from "./formats.js";
 import { encodePng } from "./png.js";
 import { renderLabels } from "./render.js";
+import { recordLabels } from "./record.js";
+import { toSvg } from "./svg.js";
 import type { RenderOptions } from "./render.js";
 
 const toBase64 = (bytes: Uint8Array): string => {
@@ -74,9 +76,22 @@ const renderZpl = async (
   );
 };
 
-export type { RenderOptions, RenderZplOptions, PrintedLabel };
+/** Options for `renderSvg()` */
+type VectorOptions = Omit<RenderOptions, "antialias">;
+
+/**
+ * Render ZPL to one SVG per different label, sharp at any size. For viewing:
+ * the PNG from `renderZpl()` is the reference for the dots a printer prints.
+ */
+const renderSvg = async (
+  zpl: string,
+  options: VectorOptions
+): Promise<string[]> => recordLabels(zpl, options).map(toSvg);
+
+export type { RenderOptions, RenderZplOptions, VectorOptions, PrintedLabel };
 export type { Path, Point, Color, Sampling } from "./raster.js";
 export type { Element, LabelLayout, LayoutOptions } from "./layout.js";
 export { renderZpl, renderPrinted, renderLabels, countLabels, encodePng };
+export { renderSvg };
 export { Raster, fillPath } from "./raster.js";
 export { layout } from "./layout.js";

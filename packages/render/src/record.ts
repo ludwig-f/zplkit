@@ -110,6 +110,25 @@ const recorder = (): { fill: Fill; paints: Paint[] } => {
   return { fill, paints };
 };
 
+/** A number as written into a vector file */
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * The transform [a b c d e f] that mirrors or turns the print area, if the
+ * label does either
+ */
+const matrixOf = ({
+  mirrored,
+  inverted,
+  printWidth,
+  height,
+}: VectorLabel): number[] | undefined => {
+  if (mirrored && inverted) return [1, 0, 0, -1, 0, height];
+  if (mirrored) return [-1, 0, 0, 1, printWidth, 0];
+  if (inverted) return [-1, 0, 0, -1, printWidth, height];
+  return undefined;
+};
+
 /** Lay out each label like `renderLabels()`, keeping the paths it draws */
 const recordLabels = (
   zpl: string,
@@ -148,4 +167,4 @@ const recordLabels = (
 };
 
 export type { Paint, Mark, VectorLabel };
-export { bitmapPath, recordLabels };
+export { bitmapPath, matrixOf, recordLabels, round };
