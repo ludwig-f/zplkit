@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/ludwig-f/zplkit/compare/render-v0.3.0...render-v0.3.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **render:** the designer asks the renderer how wide a bitmap font draws ([bfa45c9](https://github.com/ludwig-f/zplkit/commit/bfa45c9ce18b172a52b41fb69a9e8a4b97b3da64))
+
 ## [0.3.0](https://github.com/ludwig-f/zplkit/compare/render-v0.2.1...render-v0.3.0) (2026-12-09)
 
 
