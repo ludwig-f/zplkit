@@ -43,6 +43,7 @@ By default it prints whole dots the way a printer does: a dot is printed when it
 The same labels as vectors, sharp at any size:
 
 ```ts
+import { writeFileSync } from "node:fs";
 import { renderPdf, renderSvg } from "@zplkit/render";
 
 const size = { widthMm: 50.8, heightMm: 25.4, dpmm: 8 };
@@ -52,7 +53,7 @@ const pdf = await renderPdf(zpl, size); // one PDF, a page per label
 writeFileSync("labels.pdf", pdf);
 ```
 
-PDF pages have the label's real size, for printing on an ordinary printer or sending to someone without a label printer. Copies from `^PQ` don't repeat pages. Edges are smooth, so use the PNG when you need the exact dots a label printer prints.
+PDF pages have the label's real size, for printing on an ordinary printer or sending to someone without a label printer. Copies from `^PQ` don't repeat pages. Edges are smooth, so use the PNG when you need the exact dots a label printer prints. Reverse printing (`^FR`) in the SVG uses CSS blend modes, so open it in a browser or a tool that supports them; some converters show those fields wrongly.
 
 ### Fonts on the printer
 

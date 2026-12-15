@@ -565,7 +565,8 @@ export default function Viewer() {
         link.href = URL.createObjectURL(blob);
         link.download = filename;
         link.click();
-        URL.revokeObjectURL(link.href);
+        // Safari starts the download after the click returns
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       }
       setNotice(`Downloaded ${files.map((file) => file.filename).join(", ")}`);
     } catch (cause) {
