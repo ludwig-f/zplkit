@@ -38,6 +38,23 @@ const [png] = await renderZpl("^XA^FO50,50^GB200,100,4^FS^XZ", {
 
 By default it prints whole dots the way a printer does: a dot is printed when its center falls inside a shape. `grayscale: true` anti-aliases edges instead, for smoother images on screen.
 
+### SVG and PDF
+
+The same labels as vectors, sharp at any size:
+
+```ts
+import { writeFileSync } from "node:fs";
+import { renderPdf, renderSvg } from "@zplkit/render";
+
+const size = { widthMm: 50.8, heightMm: 25.4, dpmm: 8 };
+
+const [svg] = await renderSvg(zpl, size); // one SVG per label
+const pdf = await renderPdf(zpl, size); // one PDF, a page per label
+writeFileSync("labels.pdf", pdf);
+```
+
+PDF pages have the label's real size, for printing on an ordinary printer or sending to someone without a label printer. Copies from `^PQ` don't repeat pages. Edges are smooth, so use the PNG when you need the exact dots a label printer prints. Reverse printing (`^FR`) in the SVG uses CSS blend modes, so open it in a browser or a tool that supports them; some converters show those fields wrongly.
+
 ### Fonts on the printer
 
 Labels can call fonts that are already stored on the printer, like `^A@N,30,30,E:ARIAL.TTF`. Pass them in by path, and a path without a device matches any device:

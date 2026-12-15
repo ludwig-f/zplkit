@@ -380,5 +380,18 @@ const fillPath = (
   }
 };
 
-export type { Point, Path, Color, Sampling, Dirty };
-export { Raster, fillPath };
+/** Where drawing goes: into a raster's dots, or into a recording of paths */
+type Fill = (
+  path: Path,
+  color: Color,
+  options?: { dropouts?: boolean }
+) => void;
+
+/** Draw into a raster */
+const fillInto =
+  (raster: Raster): Fill =>
+  (path, color, options) =>
+    fillPath(raster, path, color, options);
+
+export type { Point, Path, Color, Sampling, Dirty, Fill };
+export { Raster, fillPath, fillInto };

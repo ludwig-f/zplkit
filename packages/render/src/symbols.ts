@@ -4,10 +4,9 @@
  * font in 24-dot cells, magnified in whole steps. The marks' artwork isn't
  * ours to copy, so they're drawn as rings and letters of the same size.
  */
-import { fillPath } from "./raster.js";
 import { drawGlyphs, faceFor, placeLine, placement } from "./text.js";
 import type { Element } from "./layout.js";
-import type { Color, Raster } from "./raster.js";
+import type { Color, Fill } from "./raster.js";
 import type { Place } from "./text.js";
 
 type SymbolElement = Extract<Element, { kind: "symbol" }>;
@@ -42,7 +41,7 @@ const ellipse = (
 
 /** Letters in font 0 whose ink fills the box from (u, v) */
 const drawLetters = (
-  raster: Raster,
+  fill: Fill,
   text: string,
   box: { u: number; v: number; width: number; height: number },
   place: Place,
@@ -64,18 +63,14 @@ const drawLetters = (
   const stretch = box.width / (right - left);
   const face = faceFor({ font: "0", height, width: 100 * stretch, dpmm: 8 });
   drawGlyphs(
-    raster,
+    fill,
     placeLine(face, text, box.u - left * stretch, box.v + box.height),
     place,
     color
   );
 };
 
-const drawSymbol = (
-  raster: Raster,
-  symbol: SymbolElement,
-  color: Color
-): void => {
+const drawSymbol = (fill: Fill, symbol: SymbolElement, color: Color): void => {
   const shape = symbols[symbol.symbol];
   if (!shape) return;
   const { magX, magY } = symbol;
@@ -91,7 +86,7 @@ const drawSymbol = (
   const top = -cell;
   if (!shape.ring) {
     drawLetters(
-      raster,
+      fill,
       shape.letters,
       { u: 0, v: top, width, height },
       place,
@@ -103,8 +98,7 @@ const drawSymbol = (
   const rx = width / 2;
   const ry = height / 2;
   const thickness = Math.max(1, 0.1 * Math.min(width, height));
-  fillPath(
-    raster,
+  fill(
     [
       ellipse(rx, top + ry, rx, ry),
       ellipse(rx, top + ry, rx - thickness, ry - thickness, true),
@@ -119,7 +113,7 @@ const drawSymbol = (
     letterHeight * 0.7 * shape.letters.length
   );
   drawLetters(
-    raster,
+    fill,
     shape.letters,
     {
       u: rx - letterWidth / 2,
