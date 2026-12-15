@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/ludwig-f/zplkit/compare/render-v0.3.1...render-v0.4.0) (2026-12-15)
+
+
+### Features
+
+* **render:** export labels as SVG and PDF ([6a14f5d](https://github.com/ludwig-f/zplkit/commit/6a14f5defc49b366c4ad510d2a6decebe4bd6528))
+* **render:** record labels as vector paths ([18fd6ed](https://github.com/ludwig-f/zplkit/commit/18fd6edcfd95fa090ed86977cfd10596132f9dca))
+* **render:** render labels as PDF ([4d78094](https://github.com/ludwig-f/zplkit/commit/4d780945575691f81ad4449b1fbdb656868fda0f))
+* **render:** render labels as SVG ([dca98ae](https://github.com/ludwig-f/zplkit/commit/dca98ae304f605d143d214d380dc429ad75ec622))
+* **site:** download labels as SVG and PDF ([1931bca](https://github.com/ludwig-f/zplkit/commit/1931bca0e86c0bcf538b6105bb31fca38ee97328))
+
+
+### Bug Fixes
+
+* **site:** keep download links alive until the browser starts them ([4add343](https://github.com/ludwig-f/zplkit/commit/4add343b1a689b0c5251bc65d53471525458afc6))
+
 ## [0.3.1](https://github.com/ludwig-f/zplkit/compare/render-v0.3.0...render-v0.3.1) (2026-12-10)
 
 
